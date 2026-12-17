@@ -166,6 +166,57 @@ public class VSpacePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void avisos(PluginCall call) {
+        JSArray lista = new JSArray();
+        if (musicaLiberada()) for (android.service.notification.StatusBarNotification s : MusicaListener.ativas()) {
+            android.app.Notification n = s.getNotification();
+            String app = s.getPackageName();
+            try { app = String.valueOf(getContext().getPackageManager().getApplicationLabel(getContext().getPackageManager().getApplicationInfo(app, 0))); } catch (Exception ignora) { }
+            CharSequence titulo = n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE);
+            CharSequence texto = n.extras.getCharSequence(android.app.Notification.EXTRA_TEXT);
+            // notificação marcada como secreta não mostra o conteúdo
+            if (n.visibility == android.app.Notification.VISIBILITY_SECRET) { titulo = null; texto = null; }
+            JSObject o = new JSObject();
+            o.put("id", s.getKey());
+            o.put("pacote", s.getPackageName());
+            o.put("app", app);
+            o.put("titulo", titulo == null ? "" : titulo.toString());
+            o.put("texto", texto == null ? "" : texto.toString());
+            lista.put(o);
+        }
+        JSObject r = new JSObject();
+        r.put("lista", lista);
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void abrirAviso(PluginCall call) {
+        String id = call.getString("id", "");
+        boolean ok = false;
+        for (android.service.notification.StatusBarNotification s : MusicaListener.ativas()) {
+            if (!s.getKey().equals(id) || s.getNotification().contentIntent == null) continue;
+            try {
+                android.os.Bundle opcoes = null;
+                // Android 14+: quem envia o atalho da notificação precisa autorizar a abertura da tela
+                if (Build.VERSION.SDK_INT >= 34) opcoes = android.app.ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle();
+                s.getNotification().contentIntent.send(getContext(), 0, null, null, null, null, opcoes);
+                MusicaListener.dispensar(id);
+                ok = true;
+            } catch (Exception ignora) { }
+            break;
+        }
+        JSObject r = new JSObject();
+        r.put("ok", ok);
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void dispensarAviso(PluginCall call) {
+        MusicaListener.dispensar(call.getString("id", ""));
+        call.resolve();
+    }
+
+    @PluginMethod
     public void instalacaoPermitida(PluginCall call) {
         JSObject o = new JSObject();
         o.put("permitida", Build.VERSION.SDK_INT < 26 || getContext().getPackageManager().canRequestPackageInstalls());

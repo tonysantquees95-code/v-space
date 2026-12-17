@@ -26,6 +26,10 @@ const avisar = (msg: string) => { try { window.dispatchEvent(new CustomEvent("de
 
 let demoContatos = false;
 let demoTocando = true;
+let demoAvisos = [
+  { id: "1", pacote: "demo.email", app: "Mensagens", titulo: "Maria", texto: "Chego em 10 minutos" },
+  { id: "2", pacote: "demo.musica", app: "Entregas", titulo: "Pedido a caminho", texto: "O motorista chega em 4 min" },
+];
 export const motorDemo: Motor = {
   nome: "demo",
   apps: async () => instalados.map((a) => ({ ...a })),
@@ -52,6 +56,9 @@ export const motorDemo: Motor = {
   abrirAjuste: async (t) => avisar(`(demonstração) abriria os ajustes de ${t}`),
   autenticar: async () => true,
   definirPapelSistema: async () => true,
+  avisos: async () => demoAvisos,
+  abrirAviso: async () => { avisar("(demonstração) abriria o app da notificação"); return true; },
+  dispensarAviso: async (id) => { demoAvisos = demoAvisos.filter((a) => a.id !== id); },
   selos: async () => ({ "demo.musica": 3, "demo.gov": 1 }),
   contatosPermitidos: async () => demoContatos,
   pedirContatos: async () => { demoContatos = true; return true; },

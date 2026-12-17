@@ -1,3 +1,4 @@
+import { limparVisual, visualPadrao, type Visual } from "./visual.ts";
 // Lógica pura do launcher (sem tela): layout da tela inicial, dock, pastas, busca, backup.
 // Tudo que vem do disco ou de um backup passa por limparBanco. Sem imports de fora, para o teste do Node rodar.
 
@@ -195,7 +196,7 @@ export interface Banco {
   prefsWidgets: PrefsWidgets;
   /** controles do mini-player de música */
   musicaOpc: MusicaOpc;
-  orbe: Orbe; trilho: Trilho;
+  orbe: Orbe; trilho: Trilho; visual: Visual;
   modo: ModoInicio; categorias: Categoria[]; atribuidos: Record<string, string>; manuais: string[]; favoritos: string[];
 }
 
@@ -305,7 +306,7 @@ export const nomeLimpo = (v: unknown, padrao = ""): string => String(v ?? "").re
 
 export const temaPadrao = (): Tema => ({ ...TEMAS[0]! });
 export const layoutVazio = (): Layout => ({ colunas: 4, linhas: 5, paginas: [[]], dock: [], pastas: [] });
-export const bancoPadrao = (): Banco => ({ v: 1, tema: temaPadrao(), layout: layoutVazio(), ocultos: [], relogio: true, widgets: [], gesto: "gaveta", bloqueado: false, musica: true, faixa: true, seguro: [], gestos: { ...GESTOS_PADRAO }, vibrar: true, menuOculto: [], prefsWidgets: { ...PREFS_WIDGETS_PADRAO }, musicaOpc: { ...MUSICA_OPC_PADRAO }, modo: "categorias", categorias: CATEGORIAS_PADRAO.map((c) => ({ ...c })), atribuidos: {}, manuais: [], favoritos: [], orbe: orbePadrao(), trilho: "lateral" });
+export const bancoPadrao = (): Banco => ({ v: 1, tema: temaPadrao(), layout: layoutVazio(), ocultos: [], relogio: true, widgets: [], gesto: "gaveta", bloqueado: false, musica: true, faixa: true, seguro: [], gestos: { ...GESTOS_PADRAO }, vibrar: true, menuOculto: [], prefsWidgets: { ...PREFS_WIDGETS_PADRAO }, musicaOpc: { ...MUSICA_OPC_PADRAO }, modo: "categorias", categorias: CATEGORIAS_PADRAO.map((c) => ({ ...c })), atribuidos: {}, manuais: [], favoritos: [], orbe: orbePadrao(), trilho: "lateral", visual: visualPadrao() });
 
 export function limparCategorias(x: unknown): Categoria[] {
   const saida: Categoria[] = [];
@@ -401,7 +402,7 @@ export function limparBanco(x: unknown): Banco {
   const favoritos: string[] = [];
   for (const a of Array.isArray(b.favoritos) ? b.favoritos : []) if (ehPacote(a) && !favoritos.includes(a) && favoritos.length < MAX_FAVORITOS) favoritos.push(a);
 
-  return { v: 1, orbe: limparOrbe(b.orbe), trilho: b.trilho === "inferior" ? "inferior" : "lateral", modo: escolha(b.modo, MODOS, "categorias"), categorias, atribuidos, manuais, favoritos, tema: limparTema(b.tema), layout: { colunas, linhas, paginas: repaginado, dock, pastas }, ocultos, relogio: typeof b.relogio === "boolean" ? b.relogio : true, widgets: limparWidgets(b.widgets), gesto: escolha(b.gesto, GESTOS, "gaveta"), bloqueado: b.bloqueado === true, musica: b.musica !== false, faixa: b.faixa !== false, seguro: Array.from(new Set((Array.isArray(b.seguro) ? b.seguro : []).filter((a): a is string => ehPacote(a)))).slice(0, 60), gestos: limparGestos(b.gestos), prefsWidgets: limparPrefsWidgets(b.prefsWidgets), musicaOpc: limparMusicaOpc(b.musicaOpc), vibrar: b.vibrar !== false, menuOculto: Array.from(new Set((Array.isArray(b.menuOculto) ? b.menuOculto : []).filter((m): m is string => (ITENS_MENU as readonly string[]).includes(m as string)))) };
+  return { v: 1, visual: limparVisual(b.visual), orbe: limparOrbe(b.orbe), trilho: b.trilho === "inferior" ? "inferior" : "lateral", modo: escolha(b.modo, MODOS, "categorias"), categorias, atribuidos, manuais, favoritos, tema: limparTema(b.tema), layout: { colunas, linhas, paginas: repaginado, dock, pastas }, ocultos, relogio: typeof b.relogio === "boolean" ? b.relogio : true, widgets: limparWidgets(b.widgets), gesto: escolha(b.gesto, GESTOS, "gaveta"), bloqueado: b.bloqueado === true, musica: b.musica !== false, faixa: b.faixa !== false, seguro: Array.from(new Set((Array.isArray(b.seguro) ? b.seguro : []).filter((a): a is string => ehPacote(a)))).slice(0, 60), gestos: limparGestos(b.gestos), prefsWidgets: limparPrefsWidgets(b.prefsWidgets), musicaOpc: limparMusicaOpc(b.musicaOpc), vibrar: b.vibrar !== false, menuOculto: Array.from(new Set((Array.isArray(b.menuOculto) ? b.menuOculto : []).filter((m): m is string => (ITENS_MENU as readonly string[]).includes(m as string)))) };
 }
 
 /** Reparte os itens em páginas de `capacidade`, sem buracos. Sempre devolve pelo menos uma página. */

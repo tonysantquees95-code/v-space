@@ -268,7 +268,7 @@ export default function App() {
   return (
     <>
       <Inicio banco={banco} aoMudarWidgets={(ws) => mudar((b) => ({ ...b, widgets: ws }))} porPacote={porPacote} aoAbrirApp={abrir} aoMenuApp={(pacote, origem) => setMenu({ pacote, origem })} aoAbrirPasta={setPastaAberta}
-        aoGesto={(a) => gestoRef.current(a)} aoGaveta={(abrirBusca) => (abrirBusca ? setBusca(true) : setGaveta({ busca: false }))} aoEstudio={() => setEstudio("temas")} aoMenuVazio={(ponto) => (banco.orbe.ligado ? setOrbe(ponto) : setMenuVazio(true))} papel={papel}
+        aoGesto={(a) => gestoRef.current(a)} aoGaveta={(abrirBusca) => (abrirBusca ? setBusca(true) : setGaveta({ busca: false }))} aoEstudio={() => setEstudio("visual")} aoMenuVazio={(ponto) => (banco.orbe.ligado ? setOrbe(ponto) : setMenuVazio(true))} papel={papel}
         aoMenuFavorito={(pacote) => setMenu({ pacote, origem: "favorito" })} aoMenuCategoria={(pacote) => setMenu({ pacote, origem: "categoria" })}
         aoAdicionarFavorito={() => setFavoritosAberto(true)} aoAdicionarNaCategoria={setAddCat} aoOrganizar={() => setOrganizar(true)} aoNovaCategoria={() => setNovaCat(true)} />
 

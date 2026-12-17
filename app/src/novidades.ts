@@ -49,6 +49,7 @@ export const NOVIDADES: Novidade[] = [
   { id: 42, data: "2026-12-16", tipo: "novo", titulo: "Barra de categorias embaixo", texto: "Agora dá para escolher a barra de categorias na lateral ou embaixo, em Configurações, Geral." },
   { id: 43, data: "2026-12-16", tipo: "melhoria", titulo: "Permissões em uma tela só", texto: "Cada permissão tem o seu botão Permitir e mostra quando já está liberada, inclusive deixar o V-Space como tela inicial." },
   { id: 44, data: "2026-12-16", tipo: "novo", titulo: "Saída de emergência", texto: "Se o V-Space travar, fechar várias vezes ou não conseguir abrir a tela, ele oferece o caminho para voltar ao seu launcher anterior." },
+  { id: 45, data: "2026-12-17", tipo: "novo", titulo: "Visual novo", texto: "Papéis de parede vivos, relógio grande com 9 estilos, barra em vidro e a ilha no alto com música e notificações. Tudo se escolhe no Estúdio, em Visual." },
 ];
 
 export const ROTULO: Record<TipoNovidade, string> = { novo: "Novo", melhoria: "Melhorou", correcao: "Corrigido" };

@@ -26,6 +26,7 @@ Uma linha por mudança que valha lembrar (a mais nova em cima). O Painel Dev tam
 
 | Data | O que mudou | Onde |
 | --- | --- | --- |
+| 2026-12-17 | Visual da prévia aprovada: cenas, relógio grande, ilha com notificações (título e texto, só na tela) | `visual.ts`, `cenas.js`, `telas/Ilha.tsx`, `telas/Relogio.tsx`, `MusicaListener.java` |
 | 2026-12-16 | Orbe de atalhos, barra de categorias lateral ou embaixo, permissões com botão na abertura | `telas/Orbe.tsx`, `telas/Apresentacao.tsx`, `dados.ts` |
 | 2026-12-16 | Saída de emergência para o launcher anterior (queda repetida, tela que não abre, erro na interface) | `nativo/src/MainActivity.java`, `telas/Socorro.tsx` |
 | 2026-11-28 | Emojis usados como ícone de tela viraram desenhos no padrão de ícones do app (apresentação, permissões e botões). Regra: ícone novo nunca é emoji; o teclado de emojis do chat continua. | `app/src/icones.tsx` e telas |

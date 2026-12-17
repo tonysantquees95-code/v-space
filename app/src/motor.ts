@@ -3,6 +3,7 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { AppInfo } from "./dados.ts";
 import type { Bateria, Evento } from "./widgets";
 
+export interface AvisoDoAparelho { id: string; pacote: string; app: string; titulo: string; texto: string }
 export interface Musica { tem: boolean; pacote?: string; app?: string; titulo?: string; artista?: string; tocando?: boolean; capa?: string }
 export interface Sistema { wifi: boolean; movel: boolean; volume: number }
 export type ComandoMusica = "pausar" | "tocar" | "proxima" | "anterior" | "parar";
@@ -48,6 +49,9 @@ export interface Motor {
   mostrarExternos(itens: ItemExterno[]): Promise<Record<string, string>>;
   aoEventoExterno(ev: EventosExternos): () => void;
   selos(): Promise<Record<string, number>>;
+  avisos(): Promise<AvisoDoAparelho[]>;
+  abrirAviso(id: string): Promise<boolean>;
+  dispensarAviso(id: string): Promise<void>;
   autenticar(): Promise<boolean>;
   definirPapelSistema(imagem: string, destino: "inicio" | "bloqueio" | "ambas"): Promise<boolean>;
   contatosPermitidos(): Promise<boolean>;
@@ -91,6 +95,9 @@ interface PluginNativo {
   mostrarVolume(): Promise<void>;
   abrirAjuste(o: { tela: string }): Promise<void>;
   selos(): Promise<{ contagem: Record<string, number> }>;
+  avisos(): Promise<{ lista: AvisoDoAparelho[] }>;
+  abrirAviso(o: { id: string }): Promise<{ ok: boolean }>;
+  dispensarAviso(o: { id: string }): Promise<void>;
   autenticar(): Promise<{ ok: boolean }>;
   definirPapelSistema(o: { imagem: string; destino: string }): Promise<void>;
   contatosPermitidos(): Promise<{ permitida: boolean }>;
@@ -143,6 +150,14 @@ function criarAndroid(): Motor {
     abrirAjuste: (tela) => n.abrirAjuste({ tela }),
     definirPapelSistema: async (imagem, destino) => { try { await n.definirPapelSistema({ imagem, destino }); return true; } catch { return false; } },
     autenticar: async () => { try { return (await n.autenticar()).ok === true; } catch { return false; } },
+    avisos: async () => {
+      try {
+        const t = (v: unknown, n: number) => String(v ?? "").slice(0, n);
+        return ((await n.avisos()).lista ?? []).slice(0, 20).map((a) => ({ id: t(a.id, 300), pacote: t(a.pacote, 200), app: t(a.app, 40), titulo: t(a.titulo, 80), texto: t(a.texto, 160) }));
+      } catch { return []; }
+    },
+    abrirAviso: async (id) => { try { return (await n.abrirAviso({ id })).ok === true; } catch { return false; } },
+    dispensarAviso: async (id) => { try { await n.dispensarAviso({ id }); } catch { /* já saiu */ } },
     selos: async () => {
       try {
         const r: Record<string, number> = {};

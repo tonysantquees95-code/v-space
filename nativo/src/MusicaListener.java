@@ -4,12 +4,15 @@ import android.app.Notification;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
  * Com o acesso às notificações liberado, o V-Space (1) vê o que está tocando (MediaSessionManager) e (2) conta quantas
- * notificações cada app tem para mostrar o selo no ícone. Só a CONTAGEM por app é usada: o texto das notificações nunca é lido nem guardado.
+ * notificações cada app tem para mostrar o selo no ícone. A ilha mostra título e texto na tela; nada é guardado nem sai do aparelho.
  */
 public class MusicaListener extends NotificationListenerService {
     private static volatile MusicaListener instancia;
@@ -17,6 +20,29 @@ public class MusicaListener extends NotificationListenerService {
     @Override public void onListenerConnected() { instancia = this; }
     @Override public void onListenerDisconnected() { if (instancia == this) instancia = null; }
     @Override public void onDestroy() { if (instancia == this) instancia = null; super.onDestroy(); }
+
+    private static boolean mostravel(Notification n) {
+        return n != null && (n.flags & Notification.FLAG_GROUP_SUMMARY) == 0 && (n.flags & Notification.FLAG_ONGOING_EVENT) == 0
+            && !Notification.CATEGORY_TRANSPORT.equals(n.category);
+    }
+
+    /** As notificações que a ilha mostra, da mais nova para a mais antiga (no máximo 20). */
+    public static List<StatusBarNotification> ativas() {
+        List<StatusBarNotification> r = new ArrayList<>();
+        MusicaListener l = instancia;
+        if (l == null) return r;
+        try {
+            StatusBarNotification[] todas = l.getActiveNotifications();
+            if (todas != null) for (StatusBarNotification s : todas) if (mostravel(s.getNotification())) r.add(s);
+            Collections.sort(r, (a, b) -> Long.compare(b.getPostTime(), a.getPostTime()));
+        } catch (Throwable ignora) { }
+        return r.size() > 20 ? new ArrayList<>(r.subList(0, 20)) : r;
+    }
+
+    public static void dispensar(String chave) {
+        MusicaListener l = instancia;
+        if (l != null) try { l.cancelNotification(chave); } catch (Throwable ignora) { }
+    }
 
     /** Pacote → quantidade de notificações (ignora as fixas do sistema, as de música e os resumos de grupo). */
     public static Map<String, Integer> contar() {

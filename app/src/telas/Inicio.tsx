@@ -8,6 +8,9 @@ import { Icone } from "../icones";
 import { usePressaoLonga } from "../ui";
 import { Glifo, IconeApp, PastaCel } from "./IconeApp";
 import { AreaWidgets } from "./Widgets";
+import { HoraGrande } from "./Relogio";
+import { Ilha } from "./Ilha";
+import { COR_DA_CENA, imagemDaCena } from "../paisagens.js";
 import { FaixaAtalhos, MiniPlayer } from "./Sistema";
 
 function useRelogio(): Date {
@@ -55,7 +58,7 @@ function CorpoCategorias(props: Props) {
         {ativa ? (
           <header className="cat-cabeca"><h2 className="cat-titulo" style={ativa.cor ? { color: ativa.cor } : undefined}>{ativa.nome}</h2><p className="cat-sub">{lista.length} {lista.length === 1 ? "app" : "apps"}{ativa.conteudo === "mais-usados" && !lista.length ? " · abra apps pelo V-Space e eles aparecem aqui" : ""}</p></header>
         ) : (
-          <><AreaWidgets widgets={banco.widgets} bloqueado={banco.bloqueado} aoMudar={props.aoMudarWidgets ?? nada} /><MiniPlayer ligado={banco.musica} aoAbrirApp={aoAbrirApp} opc={banco.musicaOpc} /><h2 className="cat-secao">Favoritos</h2></>
+          <>{banco.relogio && <HoraGrande estilo={banco.visual.relogio} />}{banco.trilho === "lateral" && <FaixaAtalhos banco={banco} widgets={banco.widgets} />}<AreaWidgets widgets={banco.widgets} bloqueado={banco.bloqueado} aoMudar={props.aoMudarWidgets ?? nada} /><MiniPlayer ligado={banco.musica} aoAbrirApp={aoAbrirApp} opc={banco.musicaOpc} /><h2 className="cat-secao">Favoritos</h2></>
         )}
         <div className="cat-grade" {...eventosVazio}>
           {lista.map((a) => <IconeApp key={a.pacote} app={a} rotulo={t.rotulos} className="app-cel" aoAbrir={() => aoAbrirApp(a.pacote)} aoLonga={() => (ativa ? (aoMenuCategoria ?? nada) : (aoMenuFavorito ?? nada))(a.pacote)} />)}
@@ -66,13 +69,14 @@ function CorpoCategorias(props: Props) {
         {!ativa && !lista.length && !pode && <p className="cat-vazio">Nenhum favorito ainda.</p>}
       </div>
       <div className="lado">
-      <FaixaAtalhos banco={banco} widgets={banco.widgets} vertical={banco.trilho === "lateral"} />
+      {banco.trilho === "inferior" && <FaixaAtalhos banco={banco} widgets={banco.widgets} />}
       <nav className="trilho" aria-label="Categorias">
         <button type="button" className="trilho-item" aria-pressed={aba === "inicio"} aria-label="Favoritos e widgets" onClick={() => setAba("inicio")}><Icone nome="estrela" tam={22} /></button>
         {visiveis.map((c) => <button key={c.id} type="button" className="trilho-item" style={c.cor ? ({ "--cor-cat": c.cor } as React.CSSProperties) : undefined} data-cor={!!c.cor} aria-pressed={aba === c.id} aria-label={`${c.nome}, ${cont[c.id] ?? 0} apps`} onClick={() => setAba(c.id)}><Icone nome={c.icone} tam={22} /></button>)}
         {pode && <button type="button" className="trilho-item trilho-tracejado" aria-label="Nova categoria" onClick={aoNovaCategoria ?? nada}><Icone nome="mais" tam={20} /></button>}
         <button type="button" className="trilho-item" aria-label="Organizar com IA" onClick={aoOrganizar ?? nada}><Icone nome="brilho" tam={22} /></button>
         <button type="button" className="trilho-item" aria-label="Pesquisar apps" onClick={() => aoGaveta(true)}><Icone nome="pesquisa" tam={22} /></button>
+        <button type="button" className="trilho-item" aria-label="Abrir o Estúdio" onClick={props.aoEstudio}><Icone nome="engrenagem" tam={22} /></button>
       </nav>
       </div>
     </div>
@@ -151,22 +155,26 @@ export function Inicio(props: Props) {
   const soNoVazio = (e: { target: unknown; currentTarget: unknown }) => e.target === e.currentTarget;
   const { colunas, linhas, paginas, dock, pastas } = banco.layout;
   const t = banco.tema;
+  const v = banco.visual;
+  const cena = v.cena ? imagemDaCena(v.cena, Math.min(720, Math.round(window.innerWidth * 2)), Math.min(1600, Math.round(window.innerHeight * 2))) : "";
 
   const irPara = (i: number) => { const el = pager.current; if (el) el.scrollTo({ left: i * el.clientWidth, behavior: "smooth" }); };
 
   return (
-    <div className="inicio" onTouchStart={(e) => { const c = e.touches[0]!; const r = (e.target as Element).closest?.(".cat-corpo"); toque.current = r && r.scrollHeight > r.clientHeight + 4 ? null : { x: c.clientX, y: c.clientY }; }}
+    <div className="inicio" data-ilha={v.ilha} style={v.cena ? ({ "--color-neon": COR_DA_CENA[v.cena] } as React.CSSProperties) : undefined} onTouchStart={(e) => { const c = e.touches[0]!; const r = (e.target as Element).closest?.(".cat-corpo"); toque.current = r && r.scrollHeight > r.clientHeight + 4 ? null : { x: c.clientX, y: c.clientY }; }}
       onTouchEnd={(e) => { const i = toque.current; toque.current = null; if (!i) return; const c = e.changedTouches[0]!; const dx = c.clientX - i.x, dy = c.clientY - i.y; if (dy < -70 && Math.abs(dx) < 60 && banco.gesto !== "nada") aoGaveta(banco.gesto === "pesquisa");
         else if (dy > 90 && Math.abs(dx) < 60) aoGesto?.(banco.gestos.baixo);
         else if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && !(e.target as Element).closest?.("button,a,input,textarea,.widget,[role=button],.cat-corpo")) {
           const agora = Date.now(); const u = toqueDuplo.current;
           if (u && agora - u.t < 320 && Math.abs(u.x - c.clientX) < 40 && Math.abs(u.y - c.clientY) < 40) { toqueDuplo.current = null; aoGesto?.(banco.gestos.duplo); } else toqueDuplo.current = { t: agora, x: c.clientX, y: c.clientY };
         } }}>
-      {t.fundo === "foto" && papel && <><div className="papel" aria-hidden style={{ backgroundImage: `url(${papel})`, filter: `blur(${t.desfoque}px) saturate(${t.saturacao}%)` }} /><div className="papel-escuro" aria-hidden style={{ opacity: t.escuro / 100 }} /><div className="papel-tom" aria-hidden style={tomDoPapel(t)} /></>}
-      <header className="inicio-topo">
-        {banco.relogio ? <div className="relogio"><div className="relogio-hora num">{hora(agora)}</div><div className="relogio-data">{data(agora)}</div></div> : <div />}
-        <button type="button" onClick={aoEstudio} aria-label="Abrir o Estúdio" className="botao-vidro"><Icone nome="estudio" /></button>
-      </header>
+      {cena && <div className="cena" aria-hidden style={{ backgroundImage: `url("${cena}")` }} />}
+      {!v.cena && t.fundo === "foto" && papel && <><div className="papel" aria-hidden style={{ backgroundImage: `url(${papel})`, filter: `blur(${t.desfoque}px) saturate(${t.saturacao}%)` }} /><div className="papel-escuro" aria-hidden style={{ opacity: t.escuro / 100 }} /><div className="papel-tom" aria-hidden style={tomDoPapel(t)} /></>}
+      {v.ilha && <Ilha visual={v} musicaLigada={banco.musica} aoAbrirApp={aoAbrirApp} />}
+      {banco.modo !== "categorias" && <header className="inicio-topo" data-ilha={v.ilha}>
+        {banco.relogio && banco.modo !== "minimalista" ? <HoraGrande estilo={v.relogio} /> : <div />}
+        <button type="button" onClick={aoEstudio} aria-label="Abrir o Estúdio" className="botao-vidro inicio-estudio"><Icone nome="estudio" /></button>
+      </header>}
       {banco.modo === "grade" && <FaixaAtalhos banco={banco} widgets={banco.widgets} />}
 
       {banco.modo === "categorias" ? <CorpoCategorias {...props} /> : banco.modo === "blocos" ? <CorpoBlocos {...props} /> : banco.modo === "minimalista" ? <CorpoMinimalista {...props} /> : (
