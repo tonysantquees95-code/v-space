@@ -58,7 +58,7 @@ function CorpoCategorias(props: Props) {
         {ativa ? (
           <header className="cat-cabeca"><h2 className="cat-titulo" style={ativa.cor ? { color: ativa.cor } : undefined}>{ativa.nome}</h2><p className="cat-sub">{lista.length} {lista.length === 1 ? "app" : "apps"}{ativa.conteudo === "mais-usados" && !lista.length ? " · abra apps pelo V-Space e eles aparecem aqui" : ""}</p></header>
         ) : (
-          <>{banco.relogio && <HoraGrande estilo={banco.visual.relogio} />}{banco.trilho === "lateral" && <FaixaAtalhos banco={banco} widgets={banco.widgets} />}<AreaWidgets widgets={banco.widgets} bloqueado={banco.bloqueado} aoMudar={props.aoMudarWidgets ?? nada} /><MiniPlayer ligado={banco.musica} aoAbrirApp={aoAbrirApp} opc={banco.musicaOpc} /><h2 className="cat-secao">Favoritos</h2></>
+          <>{banco.relogio && <HoraGrande estilo={banco.visual.relogio} />}<AreaWidgets widgets={banco.widgets} bloqueado={banco.bloqueado} aoMudar={props.aoMudarWidgets ?? nada} /><MiniPlayer ligado={banco.musica} aoAbrirApp={aoAbrirApp} opc={banco.musicaOpc} /><h2 className="cat-secao">Favoritos</h2></>
         )}
         <div className="cat-grade" {...eventosVazio}>
           {lista.map((a) => <IconeApp key={a.pacote} app={a} rotulo={t.rotulos} className="app-cel" aoAbrir={() => aoAbrirApp(a.pacote)} aoLonga={() => (ativa ? (aoMenuCategoria ?? nada) : (aoMenuFavorito ?? nada))(a.pacote)} />)}
@@ -69,7 +69,7 @@ function CorpoCategorias(props: Props) {
         {!ativa && !lista.length && !pode && <p className="cat-vazio">Nenhum favorito ainda.</p>}
       </div>
       <div className="lado">
-      {banco.trilho === "inferior" && <FaixaAtalhos banco={banco} widgets={banco.widgets} />}
+      <FaixaAtalhos banco={banco} widgets={banco.widgets} vertical={banco.trilho === "lateral"} />
       <nav className="trilho" aria-label="Categorias">
         <button type="button" className="trilho-item" aria-pressed={aba === "inicio"} aria-label="Favoritos e widgets" onClick={() => setAba("inicio")}><Icone nome="estrela" tam={22} /></button>
         {visiveis.map((c) => <button key={c.id} type="button" className="trilho-item" style={c.cor ? ({ "--cor-cat": c.cor } as React.CSSProperties) : undefined} data-cor={!!c.cor} aria-pressed={aba === c.id} aria-label={`${c.nome}, ${cont[c.id] ?? 0} apps`} onClick={() => setAba(c.id)}><Icone nome={c.icone} tam={22} /></button>)}
