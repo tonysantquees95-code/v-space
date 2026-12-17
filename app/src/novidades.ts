@@ -54,7 +54,7 @@ export const NOVIDADES: Novidade[] = [
   { id: 47, data: "2026-12-17", tipo: "correcao", titulo: "O visual não volta mais ao antigo", texto: "O que você escolhe agora vale em todas as telas do V-Space que o Android deixa abertas." },
   { id: 48, data: "2026-12-17", tipo: "melhoria", titulo: "Temas agora ficam em Visual", texto: "Um lugar só para a aparência: fundo, relógio, ilha, cores e temas guardados. Os temas e cenas prontos saíram." },
   { id: 49, data: "2026-12-17", tipo: "melhoria", titulo: "Organizar sem IA", texto: "Em Organizar com IA há o botão Organizar pelo aparelho, que mostra o que muda. Se a IA falhar, o motivo aparece." },
-  { id: 50, data: "2026-12-17", tipo: "melhoria", titulo: "Ilha mais limpa", texto: "Parada, ela mostra só os olhinhos. Aparecem nela música, corridas, entregas, rota e cronômetro; mensagens, banco e e-mail ficam na barra do Android." },
+  { id: 50, data: "2026-12-17", tipo: "melhoria", titulo: "Ilha mais viva", texto: "Parada, ela mostra só os olhinhos. Música fica com o player no alto, e corrida ou entrega com um carrinho andando. Mensagem, e-mail e banco aparecem um instante; arraste para baixo para responder ou marque como lido, quando o app da mensagem permitir." },
   { id: 51, data: "2026-12-17", tipo: "melhoria", titulo: "Relógio fixo e pastas embaixo", texto: "O relógio fica no alto em todas as categorias, e o nome e os ícones ficam embaixo. A barra da direita ficou mais fina." },
   { id: 52, data: "2026-12-17", tipo: "correcao", titulo: "Busca e organizador", texto: "O campo de busca subiu para o teclado não cobrir. O organizador não fica mais parado: dá para organizar sem IA na hora." },
 ];

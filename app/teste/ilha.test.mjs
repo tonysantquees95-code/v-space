@@ -1,17 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { vaiParaIlha } from "../src/ilha.ts";
+import { tipoNaIlha, veiculo } from "../src/ilha.ts";
 
 const a = (pacote, titulo, extra = {}) => ({ pacote, titulo, texto: "", ...extra });
-test("ilha: mensagens, banco e e-mail ficam fora", () => {
-  assert.equal(vaiParaIlha(a("com.whatsapp", "Maria: estou a caminho")), false);
-  assert.equal(vaiParaIlha(a("com.nu.production", "Pix recebido")), false);
-  assert.equal(vaiParaIlha(a("com.google.android.gm", "Seu pedido saiu para entrega")), false);
+test("ilha: mensagem, e-mail e banco são avisos passageiros", () => {
+  assert.equal(tipoNaIlha(a("com.whatsapp", "Maria: estou a caminho")), "aviso");
+  assert.equal(tipoNaIlha(a("com.nu.production", "Pix recebido")), "aviso");
+  assert.equal(tipoNaIlha(a("com.google.android.gm", "Seu pedido saiu para entrega")), "aviso");
+  assert.equal(tipoNaIlha(a("com.whatsapp", "WhatsApp Web ativo", { fixo: true })), null);
 });
-test("ilha: corrida, entrega e rota entram; propaganda não", () => {
-  assert.equal(vaiParaIlha(a("com.ubercab", "Motorista a caminho")), true);
-  assert.equal(vaiParaIlha(a("br.com.brainweb.ifood", "Seu pedido saiu para entrega")), true);
-  assert.equal(vaiParaIlha(a("br.com.brainweb.ifood", "Cupom de 20% hoje")), false);
-  assert.equal(vaiParaIlha(a("com.app99.passenger", "Sua corrida", { fixo: true })), true);
-  assert.equal(vaiParaIlha(a("com.google.android.apps.maps", "Vire à direita", { categoria: "navigation", fixo: true })), true);
+test("ilha: corrida, entrega e rota ficam; propaganda não entra", () => {
+  assert.equal(tipoNaIlha(a("com.ubercab", "Motorista a caminho")), "andamento");
+  assert.equal(tipoNaIlha(a("br.com.brainweb.ifood", "Seu pedido saiu para entrega")), "andamento");
+  assert.equal(tipoNaIlha(a("br.com.brainweb.ifood", "Cupom de 20% hoje")), null);
+  assert.equal(tipoNaIlha(a("com.app99.passenger", "Sua corrida", { fixo: true })), "andamento");
+  assert.equal(tipoNaIlha(a("com.google.android.apps.maps", "Vire à direita", { categoria: "navigation", fixo: true })), "andamento");
+  assert.equal(tipoNaIlha(a("com.qualquer.app", "Olá")), null);
+  assert.equal(veiculo(a("com.ubercab", "")), "carro");
+  assert.equal(veiculo(a("br.com.brainweb.ifood", "")), "moto");
 });

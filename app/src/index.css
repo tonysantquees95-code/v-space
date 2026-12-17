@@ -678,3 +678,27 @@ html[data-cores="pb"] .glifo img { filter: grayscale(1); }
 .ilha-topo[data-parada="true"] { justify-content: center; }
 /* tela baixa (deitado): tudo rola junto, senão o relógio toma o lugar dos apps */
 @media (max-height: 560px) { .cat-corpo { overflow-y: auto; } .cat-rolagem { flex: none; overflow: visible; } .cat-corpo > .hora { pointer-events: auto; } }
+
+/* ilha: player no alto, carrinho andando e resposta */
+.ilha-barra { display: flex; align-items: center; touch-action: none; }
+.ilha-barra .ilha-topo { position: relative; flex: 1; min-width: 0; }
+.ilha[data-estado="musica"]:not(.aberta), .ilha[data-estado="corrida"]:not(.aberta) { width: min(340px, calc(100% - 16px)); }
+.ilha[data-estado="musica"]:not(.aberta) .ilha-topo { min-height: 50px; padding: 6px 2px 6px 14px; gap: 8px; }
+.ilha-faixa { display: flex; flex-direction: column; line-height: 1.25; }
+.ilha-faixa b, .ilha-faixa small { overflow: hidden; text-overflow: ellipsis; } .ilha-faixa small { font-size: 12px; opacity: .7; }
+.ilha-controles { flex: none; display: flex; padding-right: 6px; }
+.ilha-controles button { width: 34px; height: 44px; display: grid; place-items: center; }
+.ilha[data-estado="corrida"] .ilha-topo { padding-bottom: 20px; }
+.ilha-pista { position: absolute; left: 18px; right: 18px; bottom: 3px; height: 17px; border-bottom: 2px dashed #ffffff40; }
+.ilha-veiculo { position: absolute; bottom: -3px; color: var(--color-neon); animation: ilha-andar 6s linear infinite; }
+@keyframes ilha-andar { from { left: 0; } to { left: calc(100% - 30px); } }
+@media (prefers-reduced-motion: reduce) { .ilha-veiculo { animation: none; left: 45%; } }
+.ilha-conta { flex: none; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--color-neon); color: #050408; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+.ilha-topo[data-parada="true"] .ilha-conta { position: absolute; right: 16px; }
+.ilha-cartao { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.ilha-acoes { display: flex; gap: 8px; }
+.ilha-acoes button, .ilha-resposta button { min-height: 40px; padding: 0 14px; border-radius: 20px; background: #ffffff1f; font-size: 14px; }
+.ilha-acoes button { flex: 1; }
+.ilha-resposta { display: flex; gap: 8px; }
+.ilha-resposta input { flex: 1; min-width: 0; min-height: 44px; border-radius: 22px; padding: 0 14px; background: #ffffff1f; color: #fff; font-size: 16px; }
+.ilha-resposta button:disabled { opacity: .5; }

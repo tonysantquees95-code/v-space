@@ -184,6 +184,8 @@ public class VSpacePlugin extends Plugin {
             o.put("texto", texto == null ? "" : texto.toString());
             o.put("categoria", n.category == null ? "" : n.category);
             o.put("fixo", (n.flags & android.app.Notification.FLAG_ONGOING_EVENT) != 0);
+            o.put("responder", MusicaListener.acaoDeTexto(n) != null ? "caixa" : MusicaListener.acaoDeResponder(n) != null ? "app" : "");
+            o.put("podeLer", MusicaListener.acaoDeLido(n) != null);
             lista.put(o);
         }
         JSObject r = new JSObject();
@@ -207,6 +209,54 @@ public class VSpacePlugin extends Plugin {
             } catch (Exception ignora) { }
             break;
         }
+        JSObject r = new JSObject();
+        r.put("ok", ok);
+        call.resolve(r);
+    }
+
+    /** Envia o botão de uma notificação (com o texto digitado, se houver). Quem manda a mensagem é o próprio app. */
+    private boolean enviarAcao(android.app.Notification.Action a, Intent dados) {
+        if (a == null || a.actionIntent == null) return false;
+        try {
+            android.os.Bundle opcoes = null;
+            if (Build.VERSION.SDK_INT >= 34) opcoes = android.app.ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle();
+            a.actionIntent.send(getContext(), 0, dados, null, null, null, opcoes);
+            return true;
+        } catch (Exception e) { return false; }
+    }
+
+    @PluginMethod
+    public void responderAviso(PluginCall call) {
+        String texto = call.getString("texto", "").trim();
+        android.service.notification.StatusBarNotification s = MusicaListener.achar(call.getString("id", ""));
+        boolean ok = false;
+        android.app.Notification.Action a = s == null ? null : MusicaListener.acaoDeTexto(s.getNotification());
+        if (a != null && !texto.isEmpty()) {
+            android.os.Bundle valores = new android.os.Bundle();
+            for (android.app.RemoteInput i : a.getRemoteInputs()) if (i.getAllowFreeFormInput()) valores.putCharSequence(i.getResultKey(), texto);
+            Intent dados = new Intent();
+            android.app.RemoteInput.addResultsToIntent(a.getRemoteInputs(), dados, valores);
+            ok = enviarAcao(a, dados);
+        }
+        JSObject r = new JSObject();
+        r.put("ok", ok);
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void abrirResposta(PluginCall call) {
+        android.service.notification.StatusBarNotification s = MusicaListener.achar(call.getString("id", ""));
+        JSObject r = new JSObject();
+        r.put("ok", s != null && enviarAcao(MusicaListener.acaoDeResponder(s.getNotification()), null));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void marcarLido(PluginCall call) {
+        String id = call.getString("id", "");
+        android.service.notification.StatusBarNotification s = MusicaListener.achar(id);
+        boolean ok = s != null && enviarAcao(MusicaListener.acaoDeLido(s.getNotification()), null);
+        if (ok) MusicaListener.dispensar(id);
         JSObject r = new JSObject();
         r.put("ok", ok);
         call.resolve(r);

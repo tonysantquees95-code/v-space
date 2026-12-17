@@ -54,7 +54,7 @@ export function Tour({ aoTerminar, rotuloFinal = "Continuar", aoFechar }: { aoTe
 type Chave = "padrao" | "notificacoes" | "contatos" | "agenda" | "instalar";
 const PEDIDOS: { chave: Chave; icone: NomeIcone; titulo: string; texto: string }[] = [
   { chave: "padrao", icone: "casa", titulo: "V-Space como tela inicial", texto: "Para o botão Início abrir o V-Space. O Android mostra uma caixa para você escolher, e dá para voltar ao anterior quando quiser." },
-  { chave: "notificacoes", icone: "sino", titulo: "Acesso às notificações", texto: "Para a ilha mostrar corridas, entregas e música, e para o número nos ícones. O texto aparece só na tela: não é guardado nem sai do aparelho." },
+  { chave: "notificacoes", icone: "sino", titulo: "Acesso às notificações", texto: "Para a ilha mostrar música, corridas e mensagens (e você responder por ela), e para o número nos ícones. O texto aparece só na tela: não é guardado nem sai do aparelho." },
   { chave: "contatos", icone: "social", titulo: "Contatos", texto: "Para achar uma pessoa pela pesquisa. A busca é no aparelho; nada é guardado nem enviado." },
   { chave: "agenda", icone: "agenda", titulo: "Agenda", texto: "Para o widget Agenda mostrar os próximos compromissos. Só leitura, nada sai do aparelho." },
   { chave: "instalar", icone: "restaurar", titulo: "Instalar atualizações", texto: "Para o V-Space se atualizar por dentro, pelo botão Atualizar." },

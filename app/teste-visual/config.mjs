@@ -200,6 +200,7 @@ export default {
     ["orbe-menu", "categorias", async (p) => { await abrirMenuVazio(p, ".cat-corpo"); await p.waitForTimeout(300); }],
     ["barra-embaixo", "barraEmbaixo", livre],
     ["ilha-aberta", "categorias", async (p) => { await p.locator(".ilha-topo").click(); await p.getByRole("button", { name: /^Dispensar/ }).first().waitFor(); }],
+    ["ilha-resposta", "categorias", async (p) => { await p.locator(".ilha-topo").click(); await p.getByRole("button", { name: "Responder" }).click(); await p.getByPlaceholder("Sua resposta").fill("Chego às oito"); }],
     ["visual-fundo", "categorias", async (p) => { await p.getByRole("button", { name: "Abrir o Estúdio" }).click(); await p.getByRole("button", { name: "Meu fundo ou foto" }).waitFor(); }],
     ["barra-embaixo-pagina", "barraEmbaixo", async (p) => { await entrar(p, "Jogos"); }],
     ["permissoes-atualizacao", "permissoesNovas", async (p) => { await p.getByRole("heading", { name: "Permissões" }).waitFor(); }],

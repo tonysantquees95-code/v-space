@@ -1,6 +1,6 @@
 // Motor de demonstração: usado no navegador e no teste visual (não há celular). Apps de mentira, ícones desenhados na hora.
 import type { AppInfo } from "./dados.ts";
-import type { Motor } from "./motor";
+import type { Motor, AvisoDoAparelho } from "./motor";
 
 const CORES = ["#22d3ee", "#e879f9", "#fb923c", "#34d399", "#8ab4ff", "#f472b6", "#fbbf24", "#a78bfa", "#2dd4bf", "#fb7185"];
 const icone = (nome: string, i: number): string => {
@@ -26,10 +26,13 @@ const avisar = (msg: string) => { try { window.dispatchEvent(new CustomEvent("de
 
 let demoContatos = false;
 let demoTocando = true;
-let demoAvisos = [
-  { id: "1", pacote: "com.ubercab", app: "Uber", titulo: "Motorista a caminho", texto: "Chega em 4 min" },
-  { id: "2", pacote: "br.com.brainweb.ifood", app: "iFood", titulo: "Pedido a caminho", texto: "O entregador saiu agora" },
+let demoAvisos: AvisoDoAparelho[] = [
+  { id: "1", pacote: "com.ubercab", app: "Uber", titulo: "Motorista a caminho", texto: "Chega em 4 min", fixo: true },
+  { id: "2", pacote: "br.com.brainweb.ifood", app: "iFood", titulo: "Pedido a caminho", texto: "O entregador saiu agora", fixo: true },
+  { id: "3", pacote: "com.whatsapp", app: "WhatsApp", titulo: "Maria", texto: "Você vem jantar hoje?", categoria: "msg", responder: "caixa", podeLer: true },
 ];
+// para testar a ilha no navegador: troca as notificações de mentira
+try { window.addEventListener("demo-notificacoes", (e) => { demoAvisos = (e as CustomEvent<AvisoDoAparelho[]>).detail; }); } catch { /* sem janela */ }
 export const motorDemo: Motor = {
   nome: "demo",
   apps: async () => instalados.map((a) => ({ ...a })),
@@ -59,6 +62,9 @@ export const motorDemo: Motor = {
   avisos: async () => demoAvisos,
   abrirAviso: async () => { avisar("(demonstração) abriria o app da notificação"); return true; },
   dispensarAviso: async (id) => { demoAvisos = demoAvisos.filter((a) => a.id !== id); },
+  responderAviso: async (_id, texto) => { avisar(`(demonstração) responderia: ${texto}`); return true; },
+  abrirResposta: async () => { avisar("(demonstração) abriria a resposta no app"); return true; },
+  marcarLido: async (id) => { demoAvisos = demoAvisos.filter((a) => a.id !== id); return true; },
   selos: async () => ({ "demo.musica": 3, "demo.gov": 1 }),
   contatosPermitidos: async () => demoContatos,
   pedirContatos: async () => { demoContatos = true; return true; },
