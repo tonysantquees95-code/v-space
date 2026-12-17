@@ -97,7 +97,7 @@ export function MenuVazio({ papel, bloqueado, oculto, aoFechar, aoUsarPronto, ao
         {mostra("pasta") && !bloqueado && <Opcao icone="pasta" texto="Criar pasta" aoClicar={acao(aoPasta)} />}
         {mostra("grade") && <Opcao icone="grade" texto="Editar tela inicial" aoClicar={acao(aoGrade)} />}
         {mostra("icones") && <Opcao icone="forma" texto="Personalizar ícones" aoClicar={acao(aoIcones)} />}
-        {mostra("temas") && <Opcao icone="tema" texto="Temas" aoClicar={acao(aoTemas)} />}
+        {mostra("temas") && <Opcao icone="tema" texto="Visual" aoClicar={acao(aoTemas)} />}
         {mostra("estudio") && <Opcao icone="estudio" texto="Configurações do V-Space" aoClicar={acao(aoEstudio)} />}
         {mostra("bloquear") && <Opcao icone="cadeado" texto={bloqueado ? "Desbloquear layout" : "Bloquear layout"} aoClicar={acao(aoBloquear)} />}
         <Opcao icone="engrenagem" texto="Personalizar este menu" aoClicar={acao(aoPersonalizar)} />

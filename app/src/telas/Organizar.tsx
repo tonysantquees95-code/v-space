@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { aplicarOrganizacao, organizarNoAparelho, previaOrganizacao } from "../categorias.ts";
+import { aplicarOrganizacao, classificarLocal, previaOrganizacao } from "../categorias.ts";
 import type { AppInfo, Banco } from "../dados.ts";
 import { Icone } from "../icones";
 import { organizarComIA, SemSessao } from "../organizar";
@@ -17,6 +17,8 @@ export function Organizar({ banco, apps, token, aoPedirConta, aoMudar, aoFechar 
     try { setFase({ f: "previa", mapa: await organizarComIA(banco, apps, token) }); }
     catch (e) { setFase({ f: "erro", msg: e instanceof Error ? e.message : "Não consegui organizar agora.", login: e instanceof SemSessao }); }
   };
+  // sem IA: cada app que você não mexeu à mão vai para a categoria que o aparelho reconhece
+  const mapaDoAparelho = () => Object.fromEntries(apps.filter((a) => !banco.manuais.includes(a.pacote)).map((a) => [a.pacote, classificarLocal(a)]));
   const previa = fase.f === "previa" ? previaOrganizacao(banco, apps, fase.mapa) : [];
   return (
     <Folha titulo="Organizar com IA" aoFechar={aoFechar} alta={fase.f === "previa" && previa.length > 6}>
@@ -24,7 +26,7 @@ export function Organizar({ banco, apps, token, aoPedirConta, aoMudar, aoFechar 
       {fase.f === "inicio" && (
         <div className="space-y-3">
           <Botao variante="primario" className="w-full" onClick={() => void pedir()}><span className="inline-flex items-center gap-2"><Icone nome="brilho" tam={20} />Organizar agora</span></Botao>
-          <Botao className="w-full" onClick={() => { aoMudar(organizarNoAparelho); aoFechar(); }}>Voltar à organização do aparelho</Botao>
+          <Botao className="w-full" onClick={() => setFase({ f: "previa", mapa: mapaDoAparelho() })}>Organizar pelo aparelho, sem IA</Botao>
         </div>
       )}
       {fase.f === "pensando" && <p role="status" className="py-6 text-center text-suave">Organizando seus apps…</p>}
@@ -32,6 +34,7 @@ export function Organizar({ banco, apps, token, aoPedirConta, aoMudar, aoFechar 
         <div className="space-y-3">
           <Aviso tom="erro">{fase.msg}</Aviso>
           {fase.login ? <Botao variante="primario" className="w-full" onClick={aoPedirConta}>Entrar com o Vetorial ID</Botao> : <Botao variante="primario" className="w-full" onClick={() => void pedir()}>Tentar de novo</Botao>}
+          <Botao className="w-full" onClick={() => setFase({ f: "previa", mapa: mapaDoAparelho() })}>Organizar pelo aparelho, sem IA</Botao>
           <Botao className="w-full" onClick={aoFechar}>Fechar</Botao>
         </div>
       )}

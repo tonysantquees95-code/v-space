@@ -54,11 +54,11 @@ function CorpoCategorias(props: Props) {
     <div className="cat-area" data-trilho={banco.trilho}
       onTouchStart={(e) => { const c = e.touches[0]!; arrasto.current = (e.target as Element).closest?.(".widgets-area, .widget-acoes, .lado") ? null : { x: c.clientX, y: c.clientY }; }}
       onTouchEnd={(e) => { const s = arrasto.current; arrasto.current = null; if (!s) return; const c = e.changedTouches[0]!; const dx = c.clientX - s.x, dy = c.clientY - s.y; if (Math.abs(dx) > 70 && Math.abs(dy) < 55) trocar(dx < 0 ? 1 : -1); }}>
-      <div className="cat-corpo" {...eventosVazio}>
+      <div className="cat-corpo" data-inicio={!ativa} {...eventosVazio}>
         {ativa ? (
           <header className="cat-cabeca"><h2 className="cat-titulo" style={ativa.cor ? { color: ativa.cor } : undefined}>{ativa.nome}</h2><p className="cat-sub">{lista.length} {lista.length === 1 ? "app" : "apps"}{ativa.conteudo === "mais-usados" && !lista.length ? " · abra apps pelo V-Space e eles aparecem aqui" : ""}</p></header>
         ) : (
-          <>{banco.relogio && <HoraGrande estilo={banco.visual.relogio} />}<AreaWidgets widgets={banco.widgets} bloqueado={banco.bloqueado} aoMudar={props.aoMudarWidgets ?? nada} /><MiniPlayer ligado={banco.musica} aoAbrirApp={aoAbrirApp} opc={banco.musicaOpc} /><h2 className="cat-secao">Favoritos</h2></>
+          <>{banco.relogio && <HoraGrande estilo={banco.visual.relogio} />}<AreaWidgets widgets={banco.widgets} bloqueado={banco.bloqueado} aoMudar={props.aoMudarWidgets ?? nada} /><MiniPlayer ligado={banco.musica} aoAbrirApp={aoAbrirApp} opc={banco.musicaOpc} /><h2 className="cat-secao cat-embaixo">Favoritos</h2></>
         )}
         <div className="cat-grade" {...eventosVazio}>
           {lista.map((a) => <IconeApp key={a.pacote} app={a} rotulo={t.rotulos} className="app-cel" aoAbrir={() => aoAbrirApp(a.pacote)} aoLonga={() => (ativa ? (aoMenuCategoria ?? nada) : (aoMenuFavorito ?? nada))(a.pacote)} />)}

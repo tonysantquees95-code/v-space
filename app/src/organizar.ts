@@ -30,7 +30,7 @@ export async function organizarComIA(banco: Banco, apps: AppInfo[], token = ""):
   if (r.status === 401 || r.status === 409) throw new SemSessao();
   if (r.status === 429) throw new Error("Muitos pedidos seguidos. Tente de novo daqui a pouco.");
   if (r.status === 503) throw new Error("A IA ainda não está ligada no servidor.");
-  if (!r.ok) { const d = (await r.json().catch(() => null)) as { detalhe?: unknown } | null; throw new Error(`A IA não respondeu agora. Tente de novo.${typeof d?.detalhe === "string" && d.detalhe ? ` (${d.detalhe.slice(0, 120)})` : ` (erro ${r.status})`}`); }
+  if (!r.ok) { const d = (await r.json().catch(() => null)) as { detalhe?: unknown; error?: unknown } | null; if (typeof d?.error === "string" && d.error && !d.detalhe) throw new Error(`${d.error.slice(0, 200)} (erro ${r.status})`); throw new Error(`A IA não respondeu agora. Tente de novo.${typeof d?.detalhe === "string" && d.detalhe ? ` (${d.detalhe.slice(0, 120)})` : ` (erro ${r.status})`}`); }
   const j = (await r.json().catch(() => null)) as { mapa?: unknown } | null;
   const mapa: Record<string, string> = {};
   if (j?.mapa && typeof j.mapa === "object") for (const [p, c] of Object.entries(j.mapa as Record<string, unknown>)) if (typeof c === "string") mapa[p] = c;

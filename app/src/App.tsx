@@ -83,6 +83,27 @@ export default function App() {
   useEffect(() => { const f = (e: Event) => falar(String((e as CustomEvent).detail ?? "")); window.addEventListener("demo-aviso", f); return () => window.removeEventListener("demo-aviso", f); }, [falar]);
 
   useEffect(() => { aplicarTema(banco.tema); guardarBanco(banco); }, [banco]);
+  // O Android pode manter duas telas do V-Space abertas (a do botão início e a do ícone). Sem isto, a que ficou
+  // parada mostra o visual antigo e grava por cima do que foi escolhido na outra.
+  useEffect(() => {
+    const reler = () => {
+      const b = lerBanco();
+      if (b) setBanco((atual) => (JSON.stringify(atual) === JSON.stringify(b) ? atual : b));
+      setPapel(lerPapel());
+    };
+    const guardou = (e: StorageEvent) => { if (e.key === null || e.key.startsWith("vhome.")) reler(); };
+    const voltou = () => { if (!document.hidden) reler(); };
+    window.addEventListener("storage", guardou); document.addEventListener("visibilitychange", voltou);
+    return () => { window.removeEventListener("storage", guardou); document.removeEventListener("visibilitychange", voltou); };
+  }, []);
+  // o relógio escolhido em Visual não aparecia para quem tinha o relógio desligado: religa uma única vez
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("vspace.relogio-religado")) return;
+      localStorage.setItem("vspace.relogio-religado", "1");
+      setBanco((b) => (b.relogio ? b : { ...b, relogio: true }));
+    } catch { /* sem armazenamento: fica como está */ }
+  }, []);
 
   // versão nova: confere ao abrir (no máximo a cada 6 horas) e começa a baixar sozinha
   useEffect(() => {

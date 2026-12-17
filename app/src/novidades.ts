@@ -50,6 +50,10 @@ export const NOVIDADES: Novidade[] = [
   { id: 43, data: "2026-12-16", tipo: "melhoria", titulo: "Permissões em uma tela só", texto: "Cada permissão tem o seu botão Permitir e mostra quando já está liberada, inclusive deixar o V-Space como tela inicial." },
   { id: 44, data: "2026-12-16", tipo: "novo", titulo: "Saída de emergência", texto: "Se o V-Space travar, fechar várias vezes ou não conseguir abrir a tela, ele oferece o caminho para voltar ao seu launcher anterior." },
   { id: 45, data: "2026-12-17", tipo: "novo", titulo: "Visual novo", texto: "Papéis de parede novos para escolher (o seu continua), relógio grande com 9 estilos, barra em vidro e a ilha no alto com música e notificações. Tudo se escolhe no Estúdio, em Visual." },
+  { id: 46, data: "2026-12-17", tipo: "correcao", titulo: "Relógio e favoritos", texto: "O relógio que você escolhe aparece na tela inicial, e os favoritos ficam embaixo, como na prévia." },
+  { id: 47, data: "2026-12-17", tipo: "correcao", titulo: "O visual não volta mais ao antigo", texto: "O que você escolhe agora vale em todas as telas do V-Space que o Android deixa abertas." },
+  { id: 48, data: "2026-12-17", tipo: "melhoria", titulo: "Temas agora ficam em Visual", texto: "Um lugar só para a aparência: fundo, relógio, ilha, cores e temas guardados. Os temas e cenas prontos saíram." },
+  { id: 49, data: "2026-12-17", tipo: "melhoria", titulo: "Organizar sem IA", texto: "Em Organizar com IA há o botão Organizar pelo aparelho, que mostra o que muda. Se a IA falhar, o motivo aparece." },
 ];
 
 export const ROTULO: Record<TipoNovidade, string> = { novo: "Novo", melhoria: "Melhorou", correcao: "Corrigido" };

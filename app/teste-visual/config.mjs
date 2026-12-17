@@ -37,7 +37,7 @@ const W = (tipo, i, x, y, w, h, extra = {}) => ({ id: `n${i}`, tipo, x, y, w, h,
 const CLIMA_W = { id: "c1", tipo: "clima", x: 0, y: 0, w: 4, h: 2, estilo: "vidro", cidade: "Porto Alegre", lat: -30.033, lon: -51.23 };
 const livre = async (p) => { await p.waitForTimeout(150); };
 const abrirGaveta = async (p) => { await p.getByRole("button", { name: "Todos os apps" }).click(); await p.getByRole("dialog", { name: "Todos os apps" }).waitFor(); };
-const abrirEstudio = async (p) => { await p.getByRole("button", { name: "Abrir o Estúdio" }).click(); await p.getByRole("dialog", { name: "Estúdio" }).waitFor(); await aba(p, "Temas"); };
+const abrirEstudio = async (p) => { await p.getByRole("button", { name: "Abrir o Estúdio" }).click(); await p.getByRole("dialog", { name: "Estúdio" }).waitFor(); await aba(p, "Visual"); };
 const aba = async (p, nome) => { await p.getByRole("tab", { name: nome, exact: true }).click(); await p.waitForTimeout(150); };
 const quantos = (p) => p.locator(".pagina").first().locator(".app-cel").count();
 
@@ -116,8 +116,7 @@ export default {
     ["busca-inicial", "completo", async (p) => { await abrirGaveta(p); await p.getByRole("button", { name: "Pesquisar", exact: true }).click(); await p.getByRole("textbox", { name: "Pesquise qualquer coisa" }).waitFor(); }],
     ["busca-contatos", "completo", async (p) => { await abrirGaveta(p); await p.getByRole("button", { name: "Pesquisar", exact: true }).click(); await p.getByRole("textbox", { name: "Pesquise qualquer coisa" }).fill("mar"); await p.getByRole("button", { name: "Procurar também nos contatos" }).click(); await p.getByText("Maria Souza").waitFor(); }],
     ["gaveta-pela-busca", "completo", async (p) => { const b = p.getByRole("button", { name: "Pesquisar apps" }); if (!(await b.isVisible())) throw new Error("PULAR"); await b.click(); await p.getByRole("dialog", { name: "Pesquisar" }).waitFor(); }],
-    ["estudio-temas", "completo", async (p) => { await abrirEstudio(p); }],
-    ["estudio-tema-brasa", "completo", async (p) => { await abrirEstudio(p); await p.getByRole("button", { name: /Brasa/ }).click(); await p.waitForTimeout(250); }],
+    ["estudio-visual-inicio", "completo", async (p) => { await abrirEstudio(p); }],
     ["menu-tela-vazia", "completo", async (p) => { await abrirMenuVazio(p, ".pagina"); await p.getByRole("dialog", { name: "Tela inicial" }).waitFor(); }],
     ["estudio-papel", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Papel de parede"); }],
     ["estudio-papel-pronto", "completo", async (p) => {
@@ -132,8 +131,8 @@ export default {
     ["estudio-apps-disposicao", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Aplicativos"); await p.getByText("Ordem dos apps").waitFor(); }],
     ["estudio-apps-geral", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Aplicativos"); await aba(p, "Geral"); await p.getByRole("switch", { name: "Apps novos" }).waitFor(); }],
     ["estudio-apps-icones", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Aplicativos"); await aba(p, "Ícones"); await p.getByText("Ícone de cada app").waitFor(); }],
-    ["estudio-temas-salvos", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Temas"); await aba(p, "Salvos"); await p.getByText("Guardar o tema de agora").waitFor(); }],
-    ["estudio-temas-compartilhar", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Temas"); await aba(p, "Compartilhar"); await p.getByText("Importar tema").waitFor(); }],
+    ["estudio-temas-salvos", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Visual"); await aba(p, "Salvos"); await p.getByText("Guardar as cores de agora").waitFor(); }],
+    ["estudio-temas-compartilhar", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Visual"); await aba(p, "Compartilhar"); await p.getByText("Importar tema").waitFor(); }],
     ["estudio-inicio-superficie", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Início"); await aba(p, "Superfície"); await p.getByText("Material", { exact: true }).waitFor(); }],
     ["estudio-config-gestos", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Gestos"); await p.getByText("Deslizar para baixo").waitFor(); }],
     ["estudio-config-geral", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Geral"); await p.getByRole("switch", { name: "Vibrar ao segurar" }).waitFor(); }],
@@ -141,8 +140,7 @@ export default {
     ["estudio-config-privacidade", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Privacidade"); await p.getByText("O que fica no aparelho").waitFor(); }],
     ["estudio-widgets-pesquisa", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Widgets"); await p.getByLabel("Widgets de pesquisa").fill("relógio"); await p.getByRole("img", { name: /Prévia de Relógio/ }).first().waitFor(); if (await p.getByRole("img", { name: /Prévia de Bateria/ }).count()) throw new Error("a pesquisa não filtrou"); await p.getByRole("button", { name: "V-Space" }).click(); }],
     ["estudio-inicio-musica", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Início"); await aba(p, "Música"); await p.getByText("Largura do player").waitFor(); }],
-    ["estudio-temas-saturacao", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Temas"); await aba(p, "Cores"); await p.getByText("Saturação das cores").first().waitFor(); await p.getByRole("button", { name: "Preto e branco" }).click(); }],
-    ["estudio-temas-cenas-nova", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Temas"); await aba(p, "Cenas"); await p.getByText("Nova cena").first().waitFor(); await p.getByLabel("Nome da cena").fill("Minha"); await p.getByRole("button", { name: "Guardar cena" }).click(); await p.getByRole("button", { name: "Aplicar cena Minha" }).waitFor(); }],
+    ["estudio-temas-saturacao", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Visual"); await aba(p, "Cores"); await p.getByText("Saturação das cores").first().waitFor(); await p.getByRole("button", { name: "Preto e branco" }).click(); }],
     ["estudio-widgets-geral", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Widgets"); await aba(p, "Geral"); await p.getByText("Unidade de temperatura").first().waitFor(); }],
     ["estudio-config-geral-icones", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await p.getByText("Privacidade").first().waitFor(); await p.getByText("Launcher").first().waitFor(); }],
     ["inicio-widgets", "widgets", async (p) => { const f = p.getByRole("region", { name: "Widgets" }); if (!(await f.isVisible().catch(() => false))) { await p.waitForTimeout(300); if (!(await f.isVisible().catch(() => false))) throw new Error("PULAR"); } await p.waitForTimeout(400); }],
@@ -186,8 +184,6 @@ export default {
     ["estudio-backup", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Backup"); await p.getByRole("button", { name: "Salvar backup" }).waitFor(); }],
     ["estudio-launcher", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Launcher"); await p.getByText("O V-Space é o launcher padrão").waitFor(); }],
     ["estudio-gestos", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Gestos"); await p.getByRole("switch", { name: "Bloquear layout" }).waitFor(); }],
-    ["estudio-cenas", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Cenas"); }],
-    ["estudio-cena-aplicada", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Cenas"); await p.getByRole("button", { name: "Cena Mar calmo" }).click(); await p.waitForTimeout(300); }],
     ["estudio-cores", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Cores"); }],
     ["estudio-superficie", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Início"); await aba(p, "Superfície"); await p.getByRole("slider", { name: "Cantos" }).fill("30"); await p.waitForTimeout(200); }],
     ["estudio-dock", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Início"); await aba(p, "Dock"); await p.getByRole("button", { name: "Sólido" }).click(); await p.waitForTimeout(200); }],

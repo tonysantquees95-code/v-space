@@ -6,17 +6,14 @@ import { ACOES_ORBE, MAX_ORBE, MIN_ORBE, limparOrbe, type Trilho } from "../dado
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FeedbackDoApp } from "./FeedbackDoApp";
 import {
-  adicionarWidget, ajustarTema, CANTOS, COLUNAS, DESFOQUE, ESCURO, SATURACAO, TEMPERATURA, VINHETA, APLICAR_EM, LUZES, ANIM_BLOQUEIO, ITENS_MENU, type CoresIcones, type FundoExterno, type UnidadeTemp, type AcaoGesto, PASTA_ABRE, SUPERFICIES, type AnimBloqueio, type PastaAbre, type Superficie, ORDENS, type OrdemGaveta, type AplicarEm, type Luz, escolherTema, exportar, importar, LINHAS, MAX_WIDGETS, TAMANHO_WIDGET, mostrar, mudarGrade, NOMES_DOS_TEMAS, NOMES_WIDGET, ordenar,
-  reconciliar, removerWidget, TAMANHO_ICONE, TEMAS, TIPOS_WIDGET,
+  adicionarWidget, ajustarTema, CANTOS, COLUNAS, DESFOQUE, ESCURO, SATURACAO, TEMPERATURA, VINHETA, APLICAR_EM, LUZES, ITENS_MENU, type CoresIcones, type FundoExterno, type UnidadeTemp, type AcaoGesto, type AnimBloqueio, type PastaAbre, type Superficie, type OrdemGaveta, type AplicarEm, type Luz, exportar, importar, LINHAS, MAX_WIDGETS, TAMANHO_WIDGET, mostrar, mudarGrade, NOMES_WIDGET, ordenar,
+  reconciliar, removerWidget, TAMANHO_ICONE, TIPOS_WIDGET,
   MAX_CATEGORIAS, MAX_FAVORITOS, CATEGORIA_RESERVA, type Categoria, type ModoInicio,
   type AppInfo, type Banco, type EstiloBotao, type EstiloDock, type EstiloGaveta, type EstiloPasta, type Forma, type Fundo, type Gesto, type PacoteIcones, type TipoWidget,
 } from "../dados.ts";
-import { CENAS, aplicarCena } from "../cenas";
 import { codigoDoTema, gravarSalvos, juntarSalvo, lerSalvos, temaDoCodigo, tirarSalvo, MAX_SALVOS, type TemaSalvo } from "../temasSalvos";
-import { PARTES_CENA, aplicarCenaMinha, gravarCenasMinhas, juntarCena, lerCenasMinhas, tirarCena, MAX_CENAS_MINHAS, type CenaMinha, type ParteCena } from "../cenasMinhas";
 import { definirIconeApp, escolherIcone, useIconeApp } from "../iconesApp";
 import { Glifo } from "./IconeApp";
-import { fundoCss } from "../tema";
 import { motor, type ExternoInfo } from "../motor";
 import { Icone, type NomeIcone } from "../icones";
 import { apagarPapel, desenharPronto, escolherFoto, guardarFavoritos, guardarPapel, juntarFavorito, lerFavoritos, MAX_FAVORITOS as MAX_PAPEIS_FAV, PRONTOS } from "../papel";
@@ -50,14 +47,13 @@ import { usosDosApps } from "../busca.ts";
 
 /** Atalhos de entrada (menus e botões abrem o editor já na parte certa). */
 export type AbaEstudio = "visual" | "temas" | "widgets" | "papel" | "icones" | "inicio" | "categorias" | `${string}/${string}`;
-type Secao = "visual" | "temas" | "inicio" | "categorias" | "apps" | "papel" | "widgets" | "config";
+type Secao = "visual" | "inicio" | "categorias" | "apps" | "papel" | "widgets" | "config";
 interface Parte { id: string; nome: string; icone: NomeIcone }
 interface DefSecao { id: Secao; nome: string; icone: NomeIcone; partes: Parte[] }
 
-const NOMES_MENU: Record<(typeof ITENS_MENU)[number], string> = { papel: "Editar papel de parede", widgets: "Adicionar widget", apps: "Adicionar aplicativos", atalhos: "Adicionar atalhos", pasta: "Criar pasta", grade: "Editar tela inicial", icones: "Personalizar ícones", temas: "Temas", estudio: "Configurações do V-Space", bloquear: "Bloquear layout" };
+const NOMES_MENU: Record<(typeof ITENS_MENU)[number], string> = { papel: "Editar papel de parede", widgets: "Adicionar widget", apps: "Adicionar aplicativos", atalhos: "Adicionar atalhos", pasta: "Criar pasta", grade: "Editar tela inicial", icones: "Personalizar ícones", temas: "Visual", estudio: "Configurações do V-Space", bloquear: "Bloquear layout" };
 const SECOES: DefSecao[] = [
-  { id: "visual", nome: "Visual", icone: "brilho", partes: [{ id: "fundo", nome: "Fundo", icone: "papel" }, { id: "relogio", nome: "Relógio", icone: "relogio" }, { id: "ilha", nome: "Ilha", icone: "celular" }] },
-  { id: "temas", nome: "Temas", icone: "tema", partes: [{ id: "escolha", nome: "Escolha", icone: "ok" }, { id: "cenas", nome: "Cenas", icone: "cena" }, { id: "cores", nome: "Cores", icone: "paleta" }, { id: "salvos", nome: "Salvos", icone: "estrela" }, { id: "compartilhar", nome: "Compartilhar", icone: "compartilhar" }] },
+  { id: "visual", nome: "Visual", icone: "brilho", partes: [{ id: "fundo", nome: "Fundo", icone: "papel" }, { id: "relogio", nome: "Relógio", icone: "relogio" }, { id: "ilha", nome: "Ilha", icone: "celular" }, { id: "cores", nome: "Cores", icone: "paleta" }, { id: "salvos", nome: "Salvos", icone: "estrela" }, { id: "compartilhar", nome: "Compartilhar", icone: "compartilhar" }] },
   { id: "inicio", nome: "Início", icone: "tela", partes: [{ id: "grade", nome: "Disposição", icone: "grade" }, { id: "icones", nome: "Ícones", icone: "forma" }, { id: "superficie", nome: "Superfície", icone: "superficie" }, { id: "dock", nome: "Dock", icone: "dock" }, { id: "pastas", nome: "Pastas", icone: "pasta" }, { id: "musica", nome: "Música", icone: "nota" }] },
   { id: "categorias", nome: "Categorias", icone: "pasta", partes: [{ id: "modo", nome: "Tela inicial", icone: "tela" }, { id: "lista", nome: "Suas categorias", icone: "lista" }] },
   { id: "apps", nome: "Aplicativos", icone: "gaveta", partes: [{ id: "gaveta", nome: "Disposição", icone: "gaveta" }, { id: "geral", nome: "Geral", icone: "ajustes" }, { id: "icones", nome: "Ícones", icone: "forma" }, { id: "ocultos", nome: "Ocultos", icone: "ocultar" }] },
@@ -65,7 +61,7 @@ const SECOES: DefSecao[] = [
   { id: "widgets", nome: "Widgets", icone: "widgets", partes: [{ id: "adicionar", nome: "Adicionar", icone: "mais" }, { id: "gerenciar", nome: "Gerenciar", icone: "lista" }, { id: "geral", nome: "Geral", icone: "ajustes" }] },
   { id: "config", nome: "Configurações", icone: "engrenagem", partes: [{ id: "conta", nome: "Conta", icone: "social" }, { id: "geral", nome: "Geral", icone: "ajustes" }, { id: "gestos", nome: "Gestos", icone: "gesto" }, { id: "menu", nome: "Menu", icone: "grade" }, { id: "atalhos", nome: "Atalhos", icone: "nota" }, { id: "privacidade", nome: "Privacidade", icone: "olho" }, { id: "backup", nome: "Backup", icone: "backup" }, { id: "seguro", nome: "Espaço seguro", icone: "cofre" }, { id: "padrao", nome: "Launcher", icone: "casa" }, { id: "sobre", nome: "Sobre", icone: "info" }] },
 ];
-const ENTRADA: Record<string, [Secao, string]> = { visual: ["visual", "fundo"], temas: ["temas", "escolha"], widgets: ["widgets", "adicionar"], papel: ["papel", "escolha"], icones: ["inicio", "icones"], inicio: ["inicio", "grade"], categorias: ["categorias", "lista"] };
+const ENTRADA: Record<string, [Secao, string]> = { visual: ["visual", "fundo"], temas: ["visual", "fundo"], widgets: ["widgets", "adicionar"], papel: ["papel", "escolha"], icones: ["inicio", "icones"], inicio: ["inicio", "grade"], categorias: ["categorias", "lista"] };
 
 const CORES = ["#22d3ee", "#38bdf8", "#8ab4ff", "#a78bfa", "#e879f9", "#f472b6", "#fb7185", "#fb923c", "#fbbf24", "#a3e635", "#34d399", "#2dd4bf", "#ffffff"];
 const FUNDOS_ESCUROS = ["#000000", "#05070d", "#0b1020", "#12081a", "#14080a", "#04100b", "#101010", "#1a1033"];
@@ -120,16 +116,7 @@ interface Props {
 
 /** O Estúdio: a tela inicial em miniatura no alto, as seções nas laterais e as opções embaixo. */
 export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, aoTour, aoTermos, abaInicial, papel, aoPapel, aoProcurar, aoAbrirSeguro, aoOrganizar, email, aoEntrarConta, aoSairDaConta }: Props) {
-  const [minhas, setMinhas] = useState<CenaMinha[]>(() => lerCenasMinhas());
   const [feedback, setFeedback] = useState(false);
-  const [nomeCena, setNomeCena] = useState("");
-  const [partesCena, setPartesCena] = useState<ParteCena[]>(["cores", "icones", "superficie"]);
-  const guardarCena = () => {
-    const l = juntarCena(minhas, nomeCena, partesCena, banco.tema);
-    if (!l) { aviso(!nomeCena.trim() ? "Dê um nome à cena." : !partesCena.length ? "Escolha pelo menos uma parte." : `Já são ${MAX_CENAS_MINHAS} cenas. Apague uma.`); return; }
-    if (!gravarCenasMinhas(l)) { aviso("Não há espaço para guardar a cena."); return; }
-    setMinhas(l); setNomeCena(""); aviso("Cena guardada.");
-  };
   const [salvos, setSalvos] = useState<TemaSalvo[]>(() => lerSalvos());
   const [nomeSalvo, setNomeSalvo] = useState("");
   const [codigoImp, setCodigoImp] = useState("");
@@ -140,7 +127,7 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
     setSalvos(l); setNomeSalvo(""); aviso("Tema guardado.");
   };
   const [editCat, setEditCat] = useState<Categoria | "nova" | null>(null);
-  const [entrada] = useState<[Secao, string]>(() => { const e = ENTRADA[abaInicial]; if (e) return e; const [s, p] = abaInicial.split("/"); const sec = SECOES.find((x) => x.id === s); return sec && sec.partes.some((x) => x.id === p) ? [sec.id, p!] : ["temas", "escolha"]; });
+  const [entrada] = useState<[Secao, string]>(() => { const e = ENTRADA[abaInicial]; if (e) return e; const [s, p] = abaInicial.split("/"); const sec = SECOES.find((x) => x.id === s); return sec && sec.partes.some((x) => x.id === p) ? [sec.id, p!] : ["visual", "fundo"]; });
   const [secao, setSecao] = useState<Secao>(entrada[0]);
   const [parte, setParte] = useState<string>(entrada[1]);
   const [padrao, setPadrao] = useState<boolean | null>(null);
@@ -202,12 +189,6 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
     aviso((await motor.definirPapelSistema(papel, destino)) ? "Papel aplicado no Android." : "O Android não deixou trocar o papel de parede.");
   };
   const semPapel = () => { apagarPapel(); aoPapel(null); aoMudar((b) => ajustarTema(b, { fundo: "aurora" })); aviso("Papel de parede removido."); };
-  const comCena = (id: string) => {
-    const c = CENAS.find((x) => x.id === id); if (!c) return;
-    const p = c.papel ? PRONTOS.find((x) => x.id === c.papel) : undefined;
-    const ok = p ? usarPapel(desenharPronto(p)) : false;
-    aoMudar((b) => aplicarCena(b, c, ok)); aviso(`Cena ${c.nome} aplicada.`);
-  };
   const incluir = (tipo: TipoWidget, extra: { cidade?: string; lat?: number; lon?: number } = {}) => {
     if (!adicionarWidget(banco, { tipo, ...extra }).ok) { setErro(`Cabem até ${MAX_WIDGETS} widgets. Remova um para colocar outro.`); return; }
     setErro(""); aoMudar((b) => adicionarWidget(b, { tipo, ...extra }).banco); aviso(`${NOMES_WIDGET[tipo]} adicionado.`);
@@ -238,45 +219,9 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
   const painel = (() => {
     const id = `${secao}/${parte}`;
     switch (id) {
-      case "temas/escolha": return (
-        <div className="grid grid-cols-2 gap-3">
-          {TEMAS.map((x) => (
-            <button key={x.id} type="button" aria-pressed={t.id === x.id} onClick={() => aoMudar((b) => escolherTema(b, x.id))} className={`overflow-hidden rounded-2xl border-2 text-left ${t.id === x.id ? "border-neon" : "border-borda"}`}>
-              <span className="block h-16" style={{ background: fundoCss(x) }}><span className="flex h-full items-end gap-1 p-2"><i className="size-4 rounded-full" style={{ background: x.cor }} /><i className="size-4 rounded-full" style={{ background: x.cor2 }} /></span></span>
-              <span className="block px-3 py-2 text-sm font-medium">{NOMES_DOS_TEMAS[x.id]}</span>
-            </button>
-          ))}
-        </div>
-      );
-      case "temas/cenas": return (
-        <div className="space-y-3">
-          <Cartao titulo="Nova cena">
-            <p className="mb-3 text-sm text-suave">Guarde só as partes da aparência atual que você escolher. Ao aplicar, o resto não muda.</p>
-            {PARTES_CENA.map((p) => <Linha key={p.id} titulo={p.nome} texto={p.texto}><Interruptor rotulo={p.nome} ligado={partesCena.includes(p.id)} aoMudar={(v) => setPartesCena((a) => (v ? [...a, p.id] : a.filter((x) => x !== p.id)))} /></Linha>)}
-            <label className="mt-3 block text-sm text-suave">Nome da cena
-              <input value={nomeCena} maxLength={24} onChange={(e) => setNomeCena(e.target.value)} className="mt-1 min-h-11 w-full rounded-[var(--raio-botao,0.75rem)] border border-borda bg-black/30 px-3 text-texto outline-none focus:border-neon" />
-            </label>
-            <Botao variante="primario" className="mt-3" onClick={guardarCena}>Guardar cena</Botao>
-          </Cartao>
-          {minhas.length > 0 && (
-            <Cartao titulo={`Minhas cenas (${minhas.length}/${MAX_CENAS_MINHAS})`}>
-              <ul className="space-y-1">{minhas.map((m) => <li key={m.id} className="flex min-h-12 items-center justify-between gap-3"><span className="min-w-0"><b className="block truncate">{m.nome}</b><span className="block truncate text-xs text-suave">{m.partes.map((x) => PARTES_CENA.find((q) => q.id === x)?.nome).join(", ")}</span></span><span className="flex shrink-0 gap-2"><Botao onClick={() => { aoMudar((b) => aplicarCenaMinha(b, m)); aviso(`Cena ${m.nome} aplicada.`); }} aria-label={`Aplicar cena ${m.nome}`}>Aplicar</Botao><Botao variante="perigo" onClick={() => { const l = tirarCena(minhas, m.id); gravarCenasMinhas(l); setMinhas(l); }} aria-label={`Apagar cena ${m.nome}`}>Apagar</Botao></span></li>)}</ul>
-            </Cartao>
-          )}
-          <p className="text-sm text-suave">Cenas prontas: um toque muda o tema, o papel de parede e o estilo dos ícones de uma vez. Dá para ajustar depois.</p>
-          <div className="grid grid-cols-2 gap-3">
-            {CENAS.map((c) => { const p = PRONTOS.find((x) => x.id === c.papel); return (
-              <button key={c.id} type="button" aria-label={`Cena ${c.nome}`} onClick={() => comCena(c.id)} className="overflow-hidden rounded-2xl border-2 border-borda text-left">
-                <span className="block h-20" style={{ background: p ? `linear-gradient(160deg, ${p.cores[1]}aa, ${p.cores[0]} 55%, ${p.cores[2]}99)` : "#0b1020" }} />
-                <span className="block px-3 py-2 text-sm font-medium">{c.nome}</span>
-              </button>
-            ); })}
-          </div>
-        </div>
-      );
-      case "temas/salvos": return (
+      case "visual/salvos": return (
         <div className="space-y-4">
-          <Cartao titulo="Guardar o tema de agora">
+          <Cartao titulo="Guardar as cores de agora">
             <label className="block text-sm text-suave">Nome
               <input value={nomeSalvo} maxLength={24} onChange={(e) => setNomeSalvo(e.target.value)} className="mt-1 min-h-11 w-full rounded-[var(--raio-botao,0.75rem)] border border-borda bg-black/30 px-3 text-texto outline-none focus:border-neon" />
             </label>
@@ -288,7 +233,7 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
           </Cartao>
         </div>
       );
-      case "temas/compartilhar": return (
+      case "visual/compartilhar": return (
         <div className="space-y-4">
           <Cartao titulo="Compartilhar meu tema">
             <p className="mb-3 text-sm text-suave">Copie o código e mande para um amigo. Ele cola em “Importar”.</p>
@@ -303,7 +248,7 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
           </Cartao>
         </div>
       );
-      case "temas/cores": return (
+      case "visual/cores": return (
         <div className="space-y-4">
           <Cartao titulo="Saturação das cores">
             <Seletor<CoresIcones> rotulo="Saturação das cores" valor={t.cores} opcoes={[{ id: "plenas", nome: "Cores plenas" }, { id: "suave", nome: "Suave" }, { id: "esmaecido", nome: "Esmaecido" }, { id: "pb", nome: "Preto e branco" }]} aoMudar={(v) => aoMudar((b) => ajustarTema(b, { cores: v }))} />
@@ -611,8 +556,9 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
       );
       case "visual/relogio": return (
         <Cartao titulo="Relógio">
+          <Linha titulo="Mostrar o relógio"><Interruptor rotulo="Mostrar o relógio" ligado={banco.relogio} aoMudar={(v) => aoMudar((b) => ({ ...b, relogio: v }))} /></Linha>
           <div className="visual-cartas">
-            {RELOGIOS.map((r) => <button key={r} type="button" className="visual-carta" aria-pressed={banco.visual.relogio === r} onClick={() => mudarVisual({ relogio: r })}><span aria-hidden className={`hora-num ${classe(r)}`}>{r === "Analógico" ? "🕘" : "12:34"}</span>{r}</button>)}
+            {RELOGIOS.map((r) => <button key={r} type="button" className="visual-carta" aria-pressed={banco.visual.relogio === r} onClick={() => aoMudar((b) => ({ ...b, relogio: true, visual: { ...b.visual, relogio: r } }))}><span aria-hidden className={`hora-num ${classe(r)}`}>{r === "Analógico" ? "🕘" : "12:34"}</span>{r}</button>)}
           </div>
         </Cartao>
       );

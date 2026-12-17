@@ -191,6 +191,10 @@ html[data-pasta="contorno"] .glifo-pasta { background: transparent; border: 2px 
 .cat-titulo { font-size: clamp(28px, 9vw, 38px); font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; color: #fff; text-shadow: 0 2px 10px #000a; overflow-wrap: anywhere; }
 .cat-sub { margin-top: 4px; font-size: 15px; color: #ffffffcc; text-shadow: 0 1px 6px #000a; }
 .cat-secao { padding: 14px 12px 8px; font-size: 20px; font-weight: 600; color: #fff; text-shadow: 0 1px 6px #000a; }
+/* favoritos sempre embaixo, como na prévia; relógio no alto */
+.cat-corpo[data-inicio="true"] { display: flex; flex-direction: column; }
+.cat-corpo[data-inicio="true"] > * { flex-shrink: 0; }
+.cat-corpo[data-inicio="true"] > .cat-embaixo { margin-top: auto; }
 .cat-vazio { padding: 8px 12px; color: #ffffffb3; }
 .cat-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--icone-tam, 56) * 1px + 18px), 1fr)); gap: 14px 4px; align-items: start; min-height: 24px; }
 .cat-grade .app-cel { align-self: start; }
