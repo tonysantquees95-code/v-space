@@ -649,3 +649,10 @@ html[data-cores="pb"] .glifo img { filter: grayscale(1); }
 .inicio-topo .hora { padding: 0; }
 /* editando um widget, o relógio e os atalhos saem para o widget não ficar atrás da folha de edição */
 .cat-corpo:has(.widget[data-selecionado="true"]) .hora, .cat-corpo:has(.widget[data-selecionado="true"]) .atalhos { display: none; }
+/* tela baixa (celular deitado) na grade: sem o relógio grande, para os ícones não se sobreporem */
+@media (max-height: 500px) {
+  .inicio-topo .hora { display: none; }
+  .inicio-topo, .inicio[data-ilha="true"] .inicio-topo { margin-top: 48px; padding: 0; min-height: 0; }
+  .inicio[data-ilha="true"] .inicio-estudio { top: -44px; }
+  .inicio:not([data-ilha="true"]) .inicio-topo { margin-top: 0; height: 50px; }
+}
