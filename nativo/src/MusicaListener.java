@@ -20,9 +20,11 @@ import java.util.Map;
 public class MusicaListener extends NotificationListenerService {
     private static volatile MusicaListener instancia;
 
-    @Override public void onListenerConnected() { instancia = this; }
-    @Override public void onListenerDisconnected() { if (instancia == this) instancia = null; }
-    @Override public void onDestroy() { if (instancia == this) instancia = null; super.onDestroy(); }
+    private IlhaFlutuante flutuante;
+
+    @Override public void onListenerConnected() { instancia = this; if (flutuante == null) flutuante = new IlhaFlutuante(this); flutuante.ligar(); }
+    @Override public void onListenerDisconnected() { if (instancia == this) instancia = null; if (flutuante != null) flutuante.desligar(); }
+    @Override public void onDestroy() { if (instancia == this) instancia = null; if (flutuante != null) flutuante.desligar(); super.onDestroy(); }
 
     private static boolean mostravel(Notification n) {
         // as fixas entram: é nelas que ficam a corrida, a entrega e a rota (a tela escolhe o que a ilha mostra)

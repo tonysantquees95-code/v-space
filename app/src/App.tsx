@@ -19,6 +19,7 @@ import { aparelhoLocal, entrarDepois, guardarSessao, marcarEntrarDepois, sair as
 import { guardarBanco, lerBanco } from "./armazem";
 import { aplicarTema } from "./tema";
 import { motor } from "./motor";
+import { guardarApps, lerApps } from "./appsGuardados";
 import { Icone } from "./icones";
 import { novasDesde, lerVisto, NOVIDADES, ultimoId } from "./novidades";
 import { marcarPermissoesVistas, permissoesVistas, precisaApresentar } from "./apresentacao";
@@ -40,7 +41,7 @@ interface MenuAberto { pacote: string; origem: Origem; pastaId?: string }
 export default function App() {
   const primeira = useRef(lerBanco() === null);
   const [banco, setBanco] = useState<Banco>(() => lerBanco() ?? bancoPadrao());
-  const [apps, setApps] = useState<AppInfo[]>([]);
+  const [apps, setApps] = useState<AppInfo[]>(() => lerApps());
   const [apresentar, setApresentar] = useState(() => precisaApresentar());
   const [permissoes, setPermissoes] = useState(() => !precisaApresentar() && !permissoesVistas());
   const [novidades, setNovidades] = useState(() => { const v = lerVisto(); return v !== null && v < ultimoId() ? novasDesde(v, NOVIDADES) : []; });
@@ -122,6 +123,7 @@ export default function App() {
       const lista = await motor.apps();
       if (!lista.length) return; // erro do aparelho: não apaga o layout por causa de uma lista vazia
       setApps(lista);
+      guardarApps(lista);
       setBanco((b) => {
         const instalados = new Set(lista.map((a) => a.pacote));
         if (primeira.current) { primeira.current = false; return layoutInicial(lista, b); }
@@ -207,6 +209,7 @@ export default function App() {
   useEffect(() => { (window as unknown as { __vspacePronto?: boolean }).__vspacePronto = true; }, []);
   useEffect(() => { definirPrefsWidgets(banco.prefsWidgets.unidade, banco.prefsWidgets.semana); document.documentElement.dataset.fundoExterno = banco.prefsWidgets.fundoExterno; }, [banco.prefsWidgets]);
   useEffect(() => { ligarVibracao(banco.vibrar); }, [banco.vibrar]);
+  useEffect(() => { void motor.configurarIlha({ fora: banco.visual.ilha && banco.visual.ilhaFora, avisos: banco.visual.avisos, sigilo: banco.visual.sigilo }); }, [banco.visual.ilha, banco.visual.ilhaFora, banco.visual.avisos, banco.visual.sigilo]);
   abrirSeguroRef.current = abrirSeguro;
   const temCamada = !!(orbe || seguro || busca || pedirConta || menu || agrupar || rever || pastaAberta || estudio || gaveta || favoritosAberto || addCat || mover || novaCat || organizar);
   temCamadaRef.current = temCamada;

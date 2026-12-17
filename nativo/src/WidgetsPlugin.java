@@ -53,6 +53,8 @@ public class WidgetsPlugin extends Plugin {
     private AppWidgetManager gerente;
     private FrameLayout camada;
     private final Map<Integer, Envoltorio> vistas = new HashMap<>();
+    /** Telas visíveis usando o mesmo número de host: só a última a sair desliga a escuta. */
+    private static int escutando = 0;
     private boolean ouvindo = false;
 
     @Override
@@ -75,12 +77,13 @@ public class WidgetsPlugin extends Plugin {
 
     private void iniciarEscuta() {
         if (ouvindo || host == null) return;
-        try { host.startListening(); ouvindo = true; } catch (Exception ignora) { }
+        try { host.startListening(); ouvindo = true; escutando++; } catch (Exception ignora) { }
     }
 
     private void pararEscuta() {
         if (!ouvindo || host == null) return;
-        try { host.stopListening(); } catch (Exception ignora) { }
+        escutando--;
+        if (escutando <= 0) try { host.stopListening(); } catch (Exception ignora) { }
         ouvindo = false;
     }
 

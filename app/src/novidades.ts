@@ -57,6 +57,8 @@ export const NOVIDADES: Novidade[] = [
   { id: 50, data: "2026-12-17", tipo: "melhoria", titulo: "Ilha mais viva", texto: "Parada, ela mostra só os olhinhos. Música fica com o player no alto, e corrida ou entrega com um carrinho andando. Mensagem, e-mail e banco aparecem um instante; arraste para baixo para responder ou marque como lido, quando o app da mensagem permitir." },
   { id: 51, data: "2026-12-17", tipo: "melhoria", titulo: "Relógio fixo e pastas embaixo", texto: "O relógio fica no alto em todas as categorias, e o nome e os ícones ficam embaixo. A barra da direita ficou mais fina." },
   { id: 52, data: "2026-12-17", tipo: "correcao", titulo: "Busca e organizador", texto: "O campo de busca subiu para o teclado não cobrir. O organizador não fica mais parado: dá para organizar sem IA na hora." },
+  { id: 53, data: "2026-12-17", tipo: "novo", titulo: "Ilha por cima dos outros apps", texto: "Com música, corrida, entrega ou mensagem nova, a ilha aparece também fora da tela inicial. Libere “Aparecer sobre outros apps” na tela de permissões." },
+  { id: 54, data: "2026-12-17", tipo: "correcao", titulo: "Barra lateral completa ao voltar", texto: "Ao voltar para o início, a barra não aparece mais com só alguns ícones por uns segundos." },
 ];
 
 export const ROTULO: Record<TipoNovidade, string> = { novo: "Novo", melhoria: "Melhorou", correcao: "Corrigido" };

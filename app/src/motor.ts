@@ -36,6 +36,9 @@ export interface Motor {
   agendaPermitida(): Promise<boolean>;
   pedirAgenda(): Promise<boolean>;
   eventos(): Promise<Evento[]>;
+  sobreporPermitido(): Promise<boolean>;
+  pedirSobrepor(): Promise<void>;
+  configurarIlha(o: { fora: boolean; avisos: boolean; sigilo: boolean }): Promise<void>;
   musicaPermitida(): Promise<boolean>;
   pedirMusica(): Promise<void>;
   musica(): Promise<Musica>;
@@ -90,6 +93,9 @@ interface PluginNativo {
   agendaPermitida(): Promise<{ permitida: boolean }>;
   pedirAgenda(): Promise<{ permitida: boolean }>;
   eventosHoje(): Promise<{ eventos: { titulo: string; inicio: number; fim: number; diaTodo: boolean }[] }>;
+  sobreporPermitido(): Promise<{ permitida: boolean }>;
+  pedirSobrepor(): Promise<void>;
+  configurarIlha(o: { fora: boolean; avisos: boolean; sigilo: boolean }): Promise<void>;
   musicaPermitida(): Promise<{ permitida: boolean }>;
   pedirMusica(): Promise<void>;
   musica(): Promise<Musica>;
@@ -142,6 +148,9 @@ function criarAndroid(): Motor {
     eventos: async () => { try { return (await n.eventosHoje()).eventos.slice(0, 4).map((e) => ({ titulo: String(e.titulo || "Sem título").slice(0, 60), inicio: Number(e.inicio), fim: Number(e.fim), diaTodo: !!e.diaTodo })); } catch { return []; } },
     musicaPermitida: async () => { try { return (await n.musicaPermitida()).permitida; } catch { return false; } },
     pedirMusica: () => n.pedirMusica(),
+    sobreporPermitido: async () => { try { return (await n.sobreporPermitido()).permitida; } catch { return false; } },
+    pedirSobrepor: () => n.pedirSobrepor(),
+    configurarIlha: async (o) => { try { await n.configurarIlha(o); } catch { /* versão sem a ilha flutuante */ } },
     musica: async () => {
       try {
         const x = await n.musica();

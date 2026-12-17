@@ -35,7 +35,7 @@ export const tourVisto = (): boolean => { try { return localStorage.getItem(CHAV
 export const marcarTourVisto = (): void => { try { localStorage.setItem(CHAVE_TOUR, "1"); } catch { /* ok */ } };
 const CHAVE_PERMISSOES = "vhome.permissoes";
 /** Suba quando entrar permissão nova: quem já usava o app vê a tela de permissões uma vez. */
-const VERSAO_DAS_PERMISSOES = "2";
+const VERSAO_DAS_PERMISSOES = "3";
 export const permissoesVistas = (): boolean => { try { return localStorage.getItem(CHAVE_PERMISSOES) === VERSAO_DAS_PERMISSOES; } catch { return true; } };
 export const marcarPermissoesVistas = (): void => { try { localStorage.setItem(CHAVE_PERMISSOES, VERSAO_DAS_PERMISSOES); } catch { /* mostra de novo */ } };
 /** Precisa mostrar a apresentação (tour + permissões + termos) antes de usar? */

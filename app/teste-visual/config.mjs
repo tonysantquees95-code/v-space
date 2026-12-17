@@ -29,7 +29,7 @@ const abrirMenuVazio = async (p, onde) => { await p.locator(onde).first().click(
 const entrar = async (p, nome) => { await p.getByRole("button", { name: new RegExp(`^${nome},`) }).click(); await p.waitForTimeout(250); };
 
 const SESSAO = JSON.stringify({ token: "demo", email: "demo@vetorial.tech", nome: "Demo" });
-const base = { "vspace.sessao": SESSAO, "vhome.tour": "1", "vhome.termos": TERMOS, "vhome.novidades.vistas": "9999", "vhome.permissoes": "2" };
+const base = { "vspace.sessao": SESSAO, "vhome.tour": "1", "vhome.termos": TERMOS, "vhome.novidades.vistas": "9999", "vhome.permissoes": "3" };
 const CLIMA_CACHE = JSON.stringify({ chave: "-30.033,-51.23", quando: Date.now(), clima: { temp: 28, codigo: 0, max: 29, min: 20, vento: 10, dia: true } });
 const _h = Array.from({ length: 24 }, (_, i) => `2026-11-19T${String(i).padStart(2, "0")}:00`);
 const PREV_CACHE = JSON.stringify({ chave: "-30.033,-51.23", quando: Date.now(), dados: { hourly: { time: [..._h, ..._h.map((x) => x.replace("19T", "20T"))], temperature_2m: Array(48).fill(27), weather_code: Array(48).fill(1) }, daily: { time: ["2026-11-19", "2026-11-20", "2026-11-21", "2026-11-22", "2026-11-23", "2026-11-24"], temperature_2m_max: [29, 28, 29, 24, 27, 26], temperature_2m_min: [20, 20, 20, 19, 17, 18], weather_code: [0, 61, 1, 3, 0, 2] } } });

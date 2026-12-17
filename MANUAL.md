@@ -26,6 +26,7 @@ Uma linha por mudança que valha lembrar (a mais nova em cima). O Painel Dev tam
 
 | Data | O que mudou | Onde |
 | --- | --- | --- |
+| 2026-12-17 | Ilha por cima dos outros apps (permissão de sobreposição); lista de apps guardada para abrir completo | `nativo/src/IlhaFlutuante.java`, `app/src/appsGuardados.ts` |
 | 2026-12-17 | Ilha com prioridade: corrida e música ficam, mensagem passa; responder e marcar como lido; carrinho andando | `app/src/ilha.ts`, `telas/Ilha.tsx`, `MusicaListener.java`, `VSpacePlugin.java` |
 | 2026-12-17 | Ilha só mostra o que se mexe (regra em um arquivo); busca no topo; relógio fixo nas categorias; organizador com limite de tempo | `app/src/ilha.ts`, `telas/Inicio.tsx`, `telas/Busca.tsx`, `telas/Organizar.tsx` |
 | 2026-12-17 | Temas entrou em Visual; favoritos embaixo; telas abertas em duplicidade passam a ler o mesmo estado; Organizar ganhou opção sem IA | `app/src/telas/Estudio.tsx`, `App.tsx`, `telas/Organizar.tsx` |

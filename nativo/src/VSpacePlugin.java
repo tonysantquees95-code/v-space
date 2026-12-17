@@ -226,6 +226,29 @@ public class VSpacePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void sobreporPermitido(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("permitida", Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(getContext()));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void pedirSobrepor(PluginCall call) {
+        try {
+            if (Build.VERSION.SDK_INT >= 23) getContext().startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getContext().getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            call.resolve();
+        } catch (Exception e) { call.reject("Não consegui abrir os ajustes: " + e.getMessage()); }
+    }
+
+    /** O que a ilha flutuante precisa saber das escolhas feitas na tela. */
+    @PluginMethod
+    public void configurarIlha(PluginCall call) {
+        getContext().getSharedPreferences(IlhaFlutuante.PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean("fora", call.getBoolean("fora", true)).putBoolean("avisos", call.getBoolean("avisos", true)).putBoolean("sigilo", call.getBoolean("sigilo", false)).apply();
+        call.resolve();
+    }
+
+    @PluginMethod
     public void responderAviso(PluginCall call) {
         String texto = call.getString("texto", "").trim();
         android.service.notification.StatusBarNotification s = MusicaListener.achar(call.getString("id", ""));

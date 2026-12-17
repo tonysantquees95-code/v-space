@@ -51,16 +51,17 @@ export function Tour({ aoTerminar, rotuloFinal = "Continuar", aoFechar }: { aoTe
   );
 }
 
-type Chave = "padrao" | "notificacoes" | "contatos" | "agenda" | "instalar";
+type Chave = "padrao" | "notificacoes" | "sobrepor" | "contatos" | "agenda" | "instalar";
 const PEDIDOS: { chave: Chave; icone: NomeIcone; titulo: string; texto: string }[] = [
   { chave: "padrao", icone: "casa", titulo: "V-Space como tela inicial", texto: "Para o botão Início abrir o V-Space. O Android mostra uma caixa para você escolher, e dá para voltar ao anterior quando quiser." },
   { chave: "notificacoes", icone: "sino", titulo: "Acesso às notificações", texto: "Para a ilha mostrar música, corridas e mensagens (e você responder por ela), e para o número nos ícones. O texto aparece só na tela: não é guardado nem sai do aparelho." },
+  { chave: "sobrepor", icone: "celular", titulo: "Aparecer sobre outros apps", texto: "Para a ilha continuar visível quando você está em outro app, com música, corrida e mensagens. Ela só aparece quando há algo para mostrar, e dá para desligar em Estúdio › Visual › Ilha." },
   { chave: "contatos", icone: "social", titulo: "Contatos", texto: "Para achar uma pessoa pela pesquisa. A busca é no aparelho; nada é guardado nem enviado." },
   { chave: "agenda", icone: "agenda", titulo: "Agenda", texto: "Para o widget Agenda mostrar os próximos compromissos. Só leitura, nada sai do aparelho." },
   { chave: "instalar", icone: "restaurar", titulo: "Instalar atualizações", texto: "Para o V-Space se atualizar por dentro, pelo botão Atualizar." },
 ];
-const CONFERIR: Record<Chave, () => Promise<boolean>> = { padrao: () => motor.ehPadrao(), notificacoes: () => motor.musicaPermitida(), contatos: () => motor.contatosPermitidos(), agenda: () => motor.agendaPermitida(), instalar: () => motor.instalacaoPermitida() };
-const PEDIR: Record<Chave, () => Promise<unknown>> = { padrao: () => motor.pedirPadrao(), notificacoes: () => motor.pedirMusica(), contatos: () => motor.pedirContatos(), agenda: () => motor.pedirAgenda(), instalar: () => motor.pedirInstalacao() };
+const CONFERIR: Record<Chave, () => Promise<boolean>> = { padrao: () => motor.ehPadrao(), notificacoes: () => motor.musicaPermitida(), sobrepor: () => motor.sobreporPermitido(), contatos: () => motor.contatosPermitidos(), agenda: () => motor.agendaPermitida(), instalar: () => motor.instalacaoPermitida() };
+const PEDIR: Record<Chave, () => Promise<unknown>> = { padrao: () => motor.pedirPadrao(), notificacoes: () => motor.pedirMusica(), sobrepor: () => motor.pedirSobrepor(), contatos: () => motor.pedirContatos(), agenda: () => motor.pedirAgenda(), instalar: () => motor.pedirInstalacao() };
 
 /** Todas as permissões de uma vez, cada uma com o seu porquê. A pessoa pode seguir sem liberar alguma. */
 export function Permissoes({ aoVoltar, aoContinuar }: { aoVoltar?: () => void; aoContinuar: () => void }) {

@@ -26,6 +26,12 @@ public class MainActivity extends BridgeActivity {
     /** Tamanho das barras do sistema em dp: topo, base, esquerda, direita. A tela web usa para não deixar nada embaixo delas. */
     public static volatile float[] barrasDp = new float[] {0, 0, 0, 0, 0};
 
+    /** Quantas telas do V-Space estão visíveis: com alguma na frente, a ilha flutuante sai. */
+    public static volatile int naFrente = 0;
+
+    @Override public void onStart() { super.onStart(); naFrente++; }
+    @Override public void onStop() { naFrente--; super.onStop(); }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         vigiarQuedas();
