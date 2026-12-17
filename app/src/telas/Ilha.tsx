@@ -5,11 +5,34 @@ import type { Visual } from "../visual.ts";
 import { tipoNaIlha, veiculo } from "../ilha.ts";
 import { useAgora } from "./Relogio";
 
-function Rosto({ face, viva }: { face: Visual["face"]; viva: boolean }) {
+const TRUQUES = ["esquerda", "direita", "cima", "baixo", "sonolento", "surpreso", "vesgo", "pulinho", "girar", "piscadas"] as const;
+
+/** Parada, a carinha faz uma gracinha diferente de vez em quando, sempre escolhida ao acaso e nunca a mesma duas vezes seguidas. */
+function useTruque(ativo: boolean): string {
+  const [truque, setTruque] = useState("");
+  useEffect(() => {
+    if (!ativo || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { setTruque(""); return; }
+    let ultimo = ""; let t = 0;
+    const proximo = () => {
+      t = window.setTimeout(() => {
+        const opcoes = TRUQUES.filter((x) => x !== ultimo);
+        ultimo = opcoes[Math.floor(Math.random() * opcoes.length)]!;
+        setTruque(ultimo);
+        t = window.setTimeout(() => { setTruque(""); proximo(); }, 2200);
+      }, 2500 + Math.random() * 5500);
+    };
+    proximo();
+    return () => { window.clearTimeout(t); setTruque(""); };
+  }, [ativo]);
+  return truque;
+}
+
+function Rosto({ face, viva, livre }: { face: Visual["face"]; viva: boolean; livre: boolean }) {
+  const truque = useTruque(livre && (face === "Olhinhos" || face === "Redondos" || face === "Gatinho" || face === "Visor"));
   if (face === "Nenhum") return null;
   const ondas = (n: number) => Array.from({ length: n }, (_, i) => <i key={i} className="onda" style={{ animationDelay: `-${(i * 0.23) % 1.1}s` }} />);
   return (
-    <span className={`face ${face === "Redondos" ? "redondo" : face === "Gatinho" ? "gato" : face === "Visor" ? "visor" : ""} ${viva ? "viva" : ""}`} aria-hidden>
+    <span data-truque={truque || undefined} className={`face ${face === "Redondos" ? "redondo" : face === "Gatinho" ? "gato" : face === "Visor" ? "visor" : ""} ${viva ? "viva" : ""}`} aria-hidden>
       {face === "Ondas" ? ondas(6) : <><i className="olho" /><i className="olho" />{viva && ondas(3)}</>}
     </span>
   );
@@ -127,7 +150,7 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp }: { visual: Visual; mus
         <div className="ilha-barra" {...puxar(principal)}>
           <button type="button" className="ilha-topo" data-parada={parada} aria-label={parada ? (recados.length ? `Ilha, ${recados.length} não lidas` : "Ilha, nada acontecendo") : undefined} aria-expanded={aberta}
             onClick={() => { if (arrastou.current) { arrastou.current = false; return; } setAberta((v) => !v); }}>
-            <Rosto face={visual.face} viva={!!(musica.tem && musica.tocando)} />
+            <Rosto face={visual.face} viva={!!(musica.tem && musica.tocando)} livre={parada && !aberta} />
             {tocando && <span className="ilha-texto ilha-faixa"><b>{texto}</b><small>{musica.artista || musica.app}</small></span>}
             {!parada && !tocando && <span className="ilha-texto">{texto}</span>}
             {!tocando && (!parada || visual.face === "Nenhum") && <span className="ilha-fim num">{agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>}

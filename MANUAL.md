@@ -26,6 +26,7 @@ Uma linha por mudança que valha lembrar (a mais nova em cima). O Painel Dev tam
 
 | Data | O que mudou | Onde |
 | --- | --- | --- |
+| 2026-12-17 | Olhinhos com gracinhas sorteadas; ilha flutuante desce da barra e volta | `telas/Ilha.tsx`, `index.css`, `IlhaFlutuante.java` |
 | 2026-12-17 | Barra de notificações preta com a ilha encaixada (opção em Visual › Ilha) | `app/src/index.css`, `visual.ts` |
 | 2026-12-17 | Ilha por cima dos outros apps (permissão de sobreposição); lista de apps guardada para abrir completo | `nativo/src/IlhaFlutuante.java`, `app/src/appsGuardados.ts` |
 | 2026-12-17 | Ilha com prioridade: corrida e música ficam, mensagem passa; responder e marcar como lido; carrinho andando | `app/src/ilha.ts`, `telas/Ilha.tsx`, `MusicaListener.java`, `VSpacePlugin.java` |

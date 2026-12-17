@@ -706,3 +706,27 @@ html[data-cores="pb"] .glifo img { filter: grayscale(1); }
 /* barra de notificações preta: a ilha encaixa logo abaixo, como uma extensão do recorte da câmera */
 html[data-barra-preta="true"]::after { content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--barra-topo, 0px); background: #000; z-index: 40; pointer-events: none; }
 html[data-barra-preta="true"] .ilha, html[data-barra-preta="true"] .ilha.notch { top: var(--barra-topo, 0px); border-radius: 0 0 26px 26px; }
+
+/* gracinhas da carinha parada (sorteadas em Ilha.tsx) */
+.face[data-truque] .olho { animation-play-state: paused; }
+.face[data-truque="esquerda"] .olho::after { animation: g-esq 2.2s ease-in-out; }
+.face[data-truque="direita"] .olho::after { animation: g-dir 2.2s ease-in-out; }
+.face[data-truque="cima"] .olho::after { animation: g-cima 2.2s ease-in-out; }
+.face[data-truque="baixo"] .olho::after { animation: g-baixo 2.2s ease-in-out; }
+.face[data-truque="girar"] .olho::after { animation: g-girar 2s linear; }
+.face[data-truque="sonolento"] .olho { animation: g-sono 2.2s ease-in-out; }
+.face[data-truque="surpreso"] .olho { animation: g-surpreso 2.2s ease-out; }
+.face[data-truque="vesgo"] .olho::after { animation: g-vesgo-e 2.2s ease-in-out; } .face[data-truque="vesgo"] .olho + .olho::after { animation-name: g-vesgo-d; }
+.face[data-truque="pulinho"] { animation: g-pulo 1.4s ease-out; }
+.face[data-truque="piscadas"] .olho { animation: g-pisca3 1.6s ease-in-out; }
+@keyframes g-esq { 15%, 75% { translate: -4px 0; } }
+@keyframes g-dir { 15%, 75% { translate: 4px 0; } }
+@keyframes g-cima { 15%, 75% { translate: 0 -5px; } }
+@keyframes g-baixo { 15%, 75% { translate: 0 5px; } }
+@keyframes g-girar { 0% { translate: 4px 0; } 25% { translate: 0 4px; } 50% { translate: -4px 0; } 75% { translate: 0 -4px; } 100% { translate: 4px 0; } }
+@keyframes g-sono { 15%, 70% { scale: 1 .3; } 85% { scale: 1 .6; } }
+@keyframes g-surpreso { 10%, 70% { scale: 1.25 1.25; } }
+@keyframes g-vesgo-e { 15%, 75% { translate: 4px 1px; } }
+@keyframes g-vesgo-d { 15%, 75% { translate: -4px 1px; } }
+@keyframes g-pulo { 20% { translate: 0 -5px; } 40% { translate: 0 0; } 55% { translate: 0 -2px; } 70% { translate: 0 0; } }
+@keyframes g-pisca3 { 10%, 30%, 50% { scale: 1 .1; } 20%, 40%, 60%, 100% { scale: 1 1; } }

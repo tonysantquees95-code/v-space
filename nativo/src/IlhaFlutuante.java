@@ -126,7 +126,7 @@ final class IlhaFlutuante {
         boolean podeAparecer = p.getBoolean("fora", true) && MainActivity.naFrente <= 0 && (energia == null || energia.isInteractive())
             && (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c))
             && c.getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE;
-        if (!podeAparecer) { recado = null; tirar(); return; }
+        if (!podeAparecer) { recado = null; tirarAnimado(); return; }
 
         if (novo != null && !respondendo) { recado = novo.getKey(); recadoAte = System.currentTimeMillis() + PASSAGEM; comBotoes = false; }
         if (recado != null && !respondendo && !comBotoes && System.currentTimeMillis() > recadoAte) recado = null;
@@ -137,7 +137,7 @@ final class IlhaFlutuante {
         if (s != null) desenharAviso(s, p.getBoolean("sigilo", false), recado != null);
         else {
             MediaController mc = tocando();
-            if (mc != null) desenharMusica(mc); else tirar();
+            if (mc != null) desenharMusica(mc); else tirarAnimado();
         }
     }
 
@@ -301,9 +301,10 @@ final class IlhaFlutuante {
         } catch (Exception e) { return false; }
     }
 
-    private void fechar() { recado = null; comBotoes = false; respondendo = false; tirar(); }
+    private void fechar() { recado = null; comBotoes = false; respondendo = false; tirarAnimado(); }
 
     private void mostrar(View conteudo, String assinatura, Runnable aoTocar) {
+        final boolean jaEstava = ilha != null;
         tirar();
         ilha = new LinearLayout(c) {
             private float y0;
@@ -334,6 +335,25 @@ final class IlhaFlutuante {
         lp.y = dp(4);
         janelas.addView(ilha, lp);
         desenhado = assinatura;
+        if (!jaEstava) {
+            // sai de dentro da barra de notificações: começa acima da tela e desce
+            final View nova = ilha;
+            nova.setAlpha(0f);
+            nova.post(() -> {
+                nova.setTranslationY(-(nova.getHeight() + dp(40)));
+                nova.setAlpha(1f);
+                nova.animate().translationY(0).setDuration(380).setInterpolator(new android.view.animation.OvershootInterpolator(0.9f)).start();
+            });
+        }
+    }
+
+    /** Volta para dentro da barra de notificações e some. */
+    private void tirarAnimado() {
+        final View v = ilha;
+        if (v == null) return;
+        ilha = null; desenhado = ""; respondendo = false;
+        v.animate().translationY(-(v.getHeight() + dp(40))).setDuration(260).setInterpolator(new android.view.animation.AccelerateInterpolator())
+            .withEndAction(() -> { try { janelas.removeView(v); } catch (Exception ignora) { } }).start();
     }
 
     private void tirar() {
