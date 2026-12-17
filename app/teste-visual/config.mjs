@@ -24,10 +24,12 @@ const redondo = JSON.stringify({ ...JSON.parse(banco()), tema: { ...JSON.parse(b
 
 const FAVS = ["com.google.android.dialer", "com.google.android.apps.messaging", "com.android.chrome", "tech.vetorial.vindex", "com.tonimarques.sextafeira", "demo.email", "demo.fotos"];
 const cats = (extra = {}) => JSON.stringify({ ...JSON.parse(banco()), modo: "categorias", favoritos: FAVS, widgets: [{ id: "w1", tipo: "relogio-digital" }, { id: "w2", tipo: "bateria" }], ...extra });
+// segurar o vazio abre o orbe; o menu antigo está no botão Menu
+const abrirMenuVazio = async (p, onde) => { await p.locator(onde).first().click({ button: "right", position: { x: 6, y: 6 } }); await p.getByRole("button", { name: "Menu", exact: true }).click(); };
 const entrar = async (p, nome) => { await p.getByRole("button", { name: new RegExp(`^${nome},`) }).click(); await p.waitForTimeout(250); };
 
 const SESSAO = JSON.stringify({ token: "demo", email: "demo@vetorial.tech", nome: "Demo" });
-const base = { "vspace.sessao": SESSAO, "vhome.tour": "1", "vhome.termos": TERMOS, "vhome.novidades.vistas": "9999" };
+const base = { "vspace.sessao": SESSAO, "vhome.tour": "1", "vhome.termos": TERMOS, "vhome.novidades.vistas": "9999", "vhome.permissoes": "2" };
 const CLIMA_CACHE = JSON.stringify({ chave: "-30.033,-51.23", quando: Date.now(), clima: { temp: 28, codigo: 0, max: 29, min: 20, vento: 10, dia: true } });
 const _h = Array.from({ length: 24 }, (_, i) => `2026-11-19T${String(i).padStart(2, "0")}:00`);
 const PREV_CACHE = JSON.stringify({ chave: "-30.033,-51.23", quando: Date.now(), dados: { hourly: { time: [..._h, ..._h.map((x) => x.replace("19T", "20T"))], temperature_2m: Array(48).fill(27), weather_code: Array(48).fill(1) }, daily: { time: ["2026-11-19", "2026-11-20", "2026-11-21", "2026-11-22", "2026-11-23", "2026-11-24"], temperature_2m_max: [29, 28, 29, 24, 27, 26], temperature_2m_min: [20, 20, 20, 19, 17, 18], weather_code: [0, 61, 1, 3, 0, 2] } } });
@@ -55,6 +57,8 @@ export default {
     categorias: { ...base, "vhome.banco": cats() },
     blocos: { ...base, "vhome.banco": cats({ modo: "blocos" }) },
     minimalista: { ...base, "vhome.banco": cats({ modo: "minimalista" }) },
+    barraEmbaixo: { ...base, "vhome.banco": cats({ trilho: "inferior" }) },
+    permissoesNovas: { ...base, "vhome.permissoes": "0", "vhome.banco": cats() },
     categoriasBloqueado: { ...base, "vhome.banco": cats({ bloqueado: true }) },
     widgetsNovos: { ...base, "vhome.banco": cats({ widgets: [
       { id: "w1", tipo: "calendario", x: 0, y: 0, w: 4, h: 4, estilo: "vidro" }, { id: "w2", tipo: "notas", x: 0, y: 4, w: 2, h: 2, estilo: "fosco", texto: "Comprar pão\nLigar para o dentista" },
@@ -114,7 +118,7 @@ export default {
     ["gaveta-pela-busca", "completo", async (p) => { const b = p.getByRole("button", { name: "Pesquisar apps" }); if (!(await b.isVisible())) throw new Error("PULAR"); await b.click(); await p.getByRole("dialog", { name: "Pesquisar" }).waitFor(); }],
     ["estudio-temas", "completo", async (p) => { await abrirEstudio(p); }],
     ["estudio-tema-brasa", "completo", async (p) => { await abrirEstudio(p); await p.getByRole("button", { name: /Brasa/ }).click(); await p.waitForTimeout(250); }],
-    ["menu-tela-vazia", "completo", async (p) => { await p.locator(".pagina").first().click({ button: "right", position: { x: 4, y: 4 } }); await p.getByRole("dialog", { name: "Tela inicial" }).waitFor(); }],
+    ["menu-tela-vazia", "completo", async (p) => { await abrirMenuVazio(p, ".pagina"); await p.getByRole("dialog", { name: "Tela inicial" }).waitFor(); }],
     ["estudio-papel", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Papel de parede"); }],
     ["estudio-papel-pronto", "completo", async (p) => {
       await abrirEstudio(p); await aba(p, "Papel de parede");
@@ -165,9 +169,9 @@ export default {
     ["widgets-editar-estilo", "widgetsLivres", async (p) => { const a = p.getByRole("article", { name: "Bateria" }); const b = await a.boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up(); const d = p.getByRole("dialog", { name: "Editar Bateria" }); await d.getByRole("button", { name: "Personalizar" }).click(); await d.getByRole("button", { name: "Sólido" }).click(); await d.getByRole("button", { name: "Voltar" }).click(); await d.getByRole("button", { name: "Redimensionar" }).click(); await d.getByRole("button", { name: "Mais baixo" }).click(); await d.getByRole("button", { name: "Voltar" }).click(); await d.getByText("2×1").waitFor(); }],
     ["widgets-mover", "widgetsLivres", async (p) => { if (p.viewportSize().height < 560) throw new Error("PULAR"); const a = p.getByRole("article", { name: "Relógio analógico" }); const b = await a.boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up(); const dest = p.getByRole("dialog", { name: "Editar Relógio analógico" }); await dest.waitFor(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.mouse.move(b.x + b.width / 2 + 40, b.y + b.height / 2 + 150, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(200); const n = await a.boundingBox(); if (Math.abs(n.y - b.y) < 20) throw new Error("o widget não se moveu"); }],
     ["estudio-widgets", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Widgets"); await p.getByRole("img", { name: /Prévia de Agenda/ }).waitFor(); }],
-    ["menu-criar-pasta", "completo", async (p) => { await p.locator(".pagina").first().click({ button: "right", position: { x: 4, y: 4 } }); await p.getByRole("button", { name: "Criar pasta" }).click(); await p.getByRole("dialog", { name: "Criar pasta" }).waitFor(); }],
+    ["menu-criar-pasta", "completo", async (p) => { await abrirMenuVazio(p, ".pagina"); await p.getByRole("button", { name: "Criar pasta" }).click(); await p.getByRole("dialog", { name: "Criar pasta" }).waitFor(); }],
     ["criar-pasta-feita", "completo", async (p) => {
-      await p.locator(".pagina").first().click({ button: "right", position: { x: 4, y: 4 } }); await p.getByRole("button", { name: "Criar pasta" }).click();
+      await abrirMenuVazio(p, ".pagina"); await p.getByRole("button", { name: "Criar pasta" }).click();
       const d = p.getByRole("dialog", { name: "Criar pasta" }); await d.getByRole("button", { name: "Galeria" }).click(); await d.getByRole("button", { name: "Relógio" }).click();
       await d.getByRole("button", { name: "Criar pasta" }).click(); await p.getByRole("button", { name: "Pasta Pasta" }).waitFor();
     }],
@@ -196,6 +200,11 @@ export default {
     ["sobre-feedback", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Sobre"); await p.getByRole("button", { name: "Enviar feedback" }).click(); await p.getByText(/^FEEDBACK/).waitFor(); await p.waitForTimeout(300); }],
     ["sobre-termos", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Sobre"); await p.getByRole("button", { name: "Termos de uso" }).click(); await p.getByText("1. O que é o V-Space").waitFor(); }],
     ["categorias-inicio", "categorias", livre],
+    ["orbe", "categorias", async (p) => { await p.locator(".cat-corpo").click({ button: "right", position: { x: 6, y: 6 } }); await p.getByRole("dialog", { name: "Atalhos" }).waitFor(); await p.waitForTimeout(300); }],
+    ["orbe-menu", "categorias", async (p) => { await abrirMenuVazio(p, ".cat-corpo"); await p.waitForTimeout(300); }],
+    ["barra-embaixo", "barraEmbaixo", livre],
+    ["barra-embaixo-pagina", "barraEmbaixo", async (p) => { await entrar(p, "Jogos"); }],
+    ["permissoes-atualizacao", "permissoesNovas", async (p) => { await p.getByRole("heading", { name: "Permissões" }).waitFor(); }],
     ["modo-blocos", "blocos", async (p) => { await p.getByRole("button", { name: /^Favoritos, \d+ apps/ }).waitFor(); }],
     ["modo-blocos-aberto", "blocos", async (p) => { await p.getByRole("button", { name: /^Favoritos, \d+ apps/ }).click(); await p.getByRole("button", { name: "Voltar aos blocos" }).waitFor(); await p.getByRole("button", { name: "Voltar aos blocos" }).click(); await p.getByRole("button", { name: /^Favoritos, \d+ apps/ }).waitFor(); }],
     ["modo-minimalista", "minimalista", async (p) => { await p.getByRole("button", { name: "Todos os apps" }).waitFor(); }],

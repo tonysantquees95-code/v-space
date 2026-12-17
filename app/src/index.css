@@ -570,3 +570,18 @@ html[data-cores="pb"] .glifo img { filter: grayscale(1); }
 .busca-chip[aria-pressed="true"] { background: color-mix(in srgb, var(--color-neon) 28%, transparent); border-color: var(--color-neon); border-width: 2px; font-weight: 700; color: #fff; }
 .busca-chip[aria-pressed="true"]::before { content: ""; width: 14px; height: 14px; flex: none; background: var(--color-neon); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/contain no-repeat; }
 .widget-estilos, [role="group"]:has(> .busca-chip) { gap: 10px; }
+
+/* ===== Orbe de atalhos ===== */
+.orbe { position: fixed; inset: 0; z-index: 45; background: #05070db8; backdrop-filter: blur(8px); animation: sobe .18s ease-out; }
+.orbe-item, .orbe-centro { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 999px; color: #fff; }
+.orbe-item { width: 64px; height: 64px; gap: 2px; background: #121a2ef2; border: 1.5px solid color-mix(in srgb, var(--color-neon, #7c5cff) 65%, transparent); }
+.orbe-item span { font-size: 10px; line-height: 1; white-space: nowrap; }
+.orbe-item:active { background: color-mix(in srgb, var(--color-neon, #7c5cff) 45%, #121a2e); }
+.orbe-centro { width: 52px; height: 52px; background: #ffffff14; border: 1px solid #ffffff33; }
+
+/* ===== Barra de categorias embaixo ===== */
+.cat-area[data-trilho="inferior"] { flex-direction: column; }
+.cat-area[data-trilho="inferior"] .cat-corpo { padding-right: 8px; min-height: 0; }
+.cat-area[data-trilho="inferior"] .lado { position: static; flex: none; width: auto; min-width: 0; padding: 0 8px; }
+.cat-area[data-trilho="inferior"] .trilho { flex-direction: row; width: 100%; overflow-x: auto; overflow-y: hidden; padding: 4px 6px; }
+.cat-area[data-trilho="inferior"] .trilho-item:last-child { position: sticky; right: 0; margin-left: auto; background: #10172a; }

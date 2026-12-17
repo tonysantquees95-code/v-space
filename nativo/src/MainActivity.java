@@ -1,6 +1,10 @@
 package tech.vetorial.vspace;
 
+import android.app.AlertDialog;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.provider.Settings;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.View;
@@ -24,6 +28,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        vigiarQuedas();
         registerPlugin(VSpacePlugin.class);
         registerPlugin(AtualizadorPlugin.class);
         registerPlugin(WidgetsPlugin.class);
@@ -51,6 +56,50 @@ public class MainActivity extends BridgeActivity {
         ViewCompat.requestApplyInsets(conteudo);
     }
 
+    /** Saída de emergência: se o V-Space fechar com erro 2 vezes em 10 minutos, abre a escolha do launcher do Android
+     *  para a pessoa voltar ao anterior. Funciona mesmo que a tela web nem chegue a abrir. */
+    private void vigiarQuedas() {
+        final Context app = getApplicationContext();
+        final Thread.UncaughtExceptionHandler anterior = Thread.getDefaultUncaughtExceptionHandler();
+        if (anterior instanceof Vigia) return;
+        Thread.setDefaultUncaughtExceptionHandler(new Vigia(app, anterior));
+    }
+
+    private static final class Vigia implements Thread.UncaughtExceptionHandler {
+        private final Context app;
+        private final Thread.UncaughtExceptionHandler anterior;
+        Vigia(Context app, Thread.UncaughtExceptionHandler anterior) { this.app = app; this.anterior = anterior; }
+        @Override public void uncaughtException(Thread t, Throwable e) {
+            try {
+                SharedPreferences p = app.getSharedPreferences("vspace.emergencia", Context.MODE_PRIVATE);
+                long agora = System.currentTimeMillis();
+                boolean repetiu = agora - p.getLong("queda", 0) < 10 * 60_000L;
+                p.edit().putLong("queda", agora).commit();
+                if (repetiu) abrirEscolhaDeLauncher(app);
+            } catch (Throwable ignora) { }
+            if (anterior != null) anterior.uncaughtException(t, e);
+        }
+    }
+
+    private static void abrirEscolhaDeLauncher(Context c) {
+        try { c.startActivity(new Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        catch (Exception e) {
+            try { c.startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignora) { }
+        }
+    }
+
+    /** A tela não abriu nem recarregando: oferece a saída em uma caixa do próprio Android. */
+    private void oferecerSaida() {
+        if (isFinishing()) return;
+        new AlertDialog.Builder(this)
+            .setTitle("O V-Space não conseguiu abrir a tela")
+            .setMessage("Você pode tentar de novo ou voltar ao seu launcher anterior.")
+            .setPositiveButton("Voltar ao anterior", (d, q) -> abrirEscolhaDeLauncher(this))
+            .setNegativeButton("Tentar de novo", (d, q) -> { tentativas = 0; getBridge().getWebView().reload(); agendarConferencia(3500); })
+            .show();
+    }
+
+    private static boolean recriou = false;
     private final Handler relogio = new Handler(Looper.getMainLooper());
     private int tentativas = 0;
 
@@ -75,10 +124,10 @@ public class MainActivity extends BridgeActivity {
             try {
                 final WebView wv = getBridge().getWebView();
                 wv.evaluateJavascript("(function(){return window.__vspacePronto===true;})()", valor -> {
-                    if ("true".equals(valor)) return;
+                    if ("true".equals(valor)) { recriou = false; return; }
                     tentativas++;
                     if (tentativas == 1 || tentativas == 2) { try { wv.reload(); } catch (Exception ignora) { } agendarConferencia(3500); }
-                    else if (tentativas == 3) { recreate(); }
+                    else if (tentativas == 3) { if (!recriou) { recriou = true; recreate(); } else oferecerSaida(); }
                 });
             } catch (Exception ignora) { }
         }, ms);

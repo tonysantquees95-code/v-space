@@ -35,6 +35,8 @@ export const motorDemo: Motor = {
   desinstalar: async (p) => { instalados = instalados.filter((a) => a.pacote !== p); ouvintes.forEach((cb) => cb()); },
   aoMudarApps: (cb) => { ouvintes.add(cb); return () => { ouvintes.delete(cb); }; },
   ehPadrao: async () => true,
+  instalacaoPermitida: async () => true,
+  pedirInstalacao: async () => avisar("(demonstração) abriria a permissão de instalar"),
   pedirPadrao: async () => avisar("(demonstração) abriria a escolha do launcher padrão"),
   abrirAjustesInicio: async () => avisar("(demonstração) abriria as configurações do app de início"),
   salvarArquivo: async (nome) => { avisar(`(demonstração) salvaria ${nome}`); return true; },

@@ -25,6 +25,8 @@ export interface Motor {
   aoMudarApps(cb: () => void): () => void;
   ehPadrao(): Promise<boolean>;
   pedirPadrao(): Promise<void>;
+  instalacaoPermitida(): Promise<boolean>;
+  pedirInstalacao(): Promise<void>;
   abrirAjustesInicio(): Promise<void>;
   salvarArquivo(nome: string, texto: string): Promise<boolean>;
   lerArquivo(): Promise<string | null>;
@@ -71,6 +73,8 @@ interface PluginNativo {
   desinstalar(o: { pacote: string }): Promise<void>;
   ehPadrao(): Promise<{ padrao: boolean }>;
   pedirPadrao(): Promise<void>;
+  instalacaoPermitida(): Promise<{ permitida: boolean }>;
+  pedirInstalacao(): Promise<void>;
   abrirAjustesInicio(): Promise<void>;
   salvarArquivo(o: { nome: string; texto: string }): Promise<{ ok: boolean }>;
   lerArquivo(): Promise<{ texto: string | null }>;
@@ -113,6 +117,8 @@ function criarAndroid(): Motor {
     },
     ehPadrao: async () => (await n.ehPadrao()).padrao,
     pedirPadrao: () => n.pedirPadrao(),
+    instalacaoPermitida: async () => { try { return (await n.instalacaoPermitida()).permitida; } catch { return false; } },
+    pedirInstalacao: () => n.pedirInstalacao(),
     abrirAjustesInicio: () => n.abrirAjustesInicio(),
     salvarArquivo: async (nome, texto) => (await n.salvarArquivo({ nome, texto })).ok,
     lerArquivo: async () => (await n.lerArquivo()).texto,

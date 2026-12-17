@@ -7,7 +7,7 @@ import {
   adicionarNaPasta, adicionarNaTela, ajustarTema, bancoPadrao, criarPasta, layoutInicial, naTela, ocultar, paraODock, reconciliar, removerDaTela, renomearPasta, tirarDaPasta, tirarDoDock,
   type AppInfo, type Banco,
 } from "./dados.ts";
-import { ehDinamica, type AcaoGesto } from "./dados.ts";
+import { ehDinamica, type AcaoGesto, type AcaoOrbe } from "./dados.ts";
 import { ligarVibracao } from "./ui";
 import { definirPrefsWidgets } from "./widgets";
 import { categoriaDe, criarCategoria, desfavoritar, favoritar, moverParaCategoria } from "./categorias.ts";
@@ -21,7 +21,8 @@ import { aplicarTema } from "./tema";
 import { motor } from "./motor";
 import { Icone } from "./icones";
 import { novasDesde, lerVisto, NOVIDADES, ultimoId } from "./novidades";
-import { precisaApresentar } from "./apresentacao";
+import { marcarPermissoesVistas, permissoesVistas, precisaApresentar } from "./apresentacao";
+import { Orbe } from "./telas/Orbe";
 import { Inicio } from "./telas/Inicio";
 import { Gaveta } from "./telas/Gaveta";
 import { Estudio, type AbaEstudio } from "./telas/Estudio";
@@ -29,7 +30,7 @@ import { desenharPronto, guardarPapel, lerFavoritos, lerPapel, PRONTOS } from ".
 import { Atualizacao } from "./telas/Atualizacao";
 import { BUILD, ehNativo, haNovaVersao, marcarConferida, precisaConferir, procurarVersao, ultimaConferencia, type InfoVersao } from "./atualizacao";
 import { CriarPasta, EscolherApps, EscolherCategoria, EscolherParceiro, FolhaPasta, MenuApp, MenuVazio, NovaCategoria, type Origem } from "./telas/Menus";
-import { Apresentacao, Termos, Tour } from "./telas/Apresentacao";
+import { Apresentacao, Permissoes, Termos, Tour } from "./telas/Apresentacao";
 import { Novidades } from "./telas/Novidades";
 import { ocultarExternos } from "./telas/Externos";
 import { motor as motorApp } from "./motor";
@@ -41,10 +42,12 @@ export default function App() {
   const [banco, setBanco] = useState<Banco>(() => lerBanco() ?? bancoPadrao());
   const [apps, setApps] = useState<AppInfo[]>([]);
   const [apresentar, setApresentar] = useState(() => precisaApresentar());
+  const [permissoes, setPermissoes] = useState(() => !precisaApresentar() && !permissoesVistas());
   const [novidades, setNovidades] = useState(() => { const v = lerVisto(); return v !== null && v < ultimoId() ? novasDesde(v, NOVIDADES) : []; });
   const [gaveta, setGaveta] = useState<{ busca: boolean } | null>(null);
   const [estudio, setEstudio] = useState<false | AbaEstudio>(false);
   const [menuVazio, setMenuVazio] = useState(false);
+  const [orbe, setOrbe] = useState<{ x: number; y: number } | null>(null);
   const [nova, setNova] = useState<InfoVersao | null>(null);
   const [criarPastaAberto, setCriarPastaAberto] = useState(false);
   const [favoritosAberto, setFavoritosAberto] = useState(false);
@@ -184,7 +187,7 @@ export default function App() {
   useEffect(() => { definirPrefsWidgets(banco.prefsWidgets.unidade, banco.prefsWidgets.semana); document.documentElement.dataset.fundoExterno = banco.prefsWidgets.fundoExterno; }, [banco.prefsWidgets]);
   useEffect(() => { ligarVibracao(banco.vibrar); }, [banco.vibrar]);
   abrirSeguroRef.current = abrirSeguro;
-  const temCamada = !!(seguro || busca || pedirConta || menu || agrupar || rever || pastaAberta || estudio || gaveta || favoritosAberto || addCat || mover || novaCat || organizar);
+  const temCamada = !!(orbe || seguro || busca || pedirConta || menu || agrupar || rever || pastaAberta || estudio || gaveta || favoritosAberto || addCat || mover || novaCat || organizar);
   temCamadaRef.current = temCamada;
   useEffect(() => { ocultarExternos(temCamada); }, [temCamada]);
   // widget real que saiu do banco (remover, restaurar, importar): devolve o número ao Android
@@ -195,8 +198,8 @@ export default function App() {
     idsExternos.current = agora;
   }, [banco.widgets]);
   const fecharTopo = useCallback(() => {
-    if (seguro) setSeguro(false); else if (busca) setBusca(false); else if (pedirConta) setPedirConta(false); else if (organizar) setOrganizar(false); else if (novaCat) setNovaCat(false); else if (mover) setMover(null); else if (addCat) setAddCat(null); else if (favoritosAberto) setFavoritosAberto(false); else if (criarPastaAberto) setCriarPastaAberto(false); else if (nova) setNova(null); else if (menuVazio) setMenuVazio(false); else if (menu) setMenu(null); else if (agrupar) setAgrupar(null); else if (rever) setRever(null); else if (pastaAberta) setPastaAberta(null); else if (estudio) setEstudio(false); else if (gaveta) setGaveta(null);
-  }, [seguro, menu, agrupar, rever, pastaAberta, estudio, gaveta, organizar, novaCat, mover, addCat, favoritosAberto, criarPastaAberto, nova, menuVazio]);
+    if (orbe) setOrbe(null); else if (seguro) setSeguro(false); else if (busca) setBusca(false); else if (pedirConta) setPedirConta(false); else if (organizar) setOrganizar(false); else if (novaCat) setNovaCat(false); else if (mover) setMover(null); else if (addCat) setAddCat(null); else if (favoritosAberto) setFavoritosAberto(false); else if (criarPastaAberto) setCriarPastaAberto(false); else if (nova) setNova(null); else if (menuVazio) setMenuVazio(false); else if (menu) setMenu(null); else if (agrupar) setAgrupar(null); else if (rever) setRever(null); else if (pastaAberta) setPastaAberta(null); else if (estudio) setEstudio(false); else if (gaveta) setGaveta(null);
+  }, [orbe, seguro, menu, agrupar, rever, pastaAberta, estudio, gaveta, organizar, novaCat, mover, addCat, favoritosAberto, criarPastaAberto, nova, menuVazio]);
   const topo = useRef(fecharTopo); topo.current = fecharTopo;
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
@@ -205,7 +208,7 @@ export default function App() {
   }, []);
   // botão início apertado com o V-Space já aberto: fecha as janelas e volta à tela inicial
   useEffect(() => {
-    const f = () => { setBusca(false); setPedirConta(false); setOrganizar(false); setNovaCat(false); setMover(null); setAddCat(null); setFavoritosAberto(false); setMenuVazio(false); setCriarPastaAberto(false); setMenu(null); setAgrupar(null); setRever(null); setNova(null); setPastaAberta(null); setEstudio(false); setGaveta(null); };
+    const f = () => { setOrbe(null); setBusca(false); setPedirConta(false); setOrganizar(false); setNovaCat(false); setMover(null); setAddCat(null); setFavoritosAberto(false); setMenuVazio(false); setCriarPastaAberto(false); setMenu(null); setAgrupar(null); setRever(null); setNova(null); setPastaAberta(null); setEstudio(false); setGaveta(null); };
     const barras = () => { void motor.barras().then((b) => { const s = document.documentElement.style; s.setProperty("--barra-topo", `${b.topo}px`); s.setProperty("--barra-base", `${b.base}px`); s.setProperty("--barra-esq", `${b.esq}px`); s.setProperty("--barra-dir", `${b.dir}px`); const vv = window.visualViewport; const web = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0; s.setProperty("--teclado", `${Math.max(b.teclado, web)}px`); }); };
     window.visualViewport?.addEventListener("resize", barras);
     barras(); window.addEventListener("vspacebarras", barras); window.addEventListener("resize", barras);
@@ -230,6 +233,8 @@ export default function App() {
   if (!sessao && !adiado) return <Conta aparelho={aparelhoLocal()} aoEntrar={(s) => { guardarSessao(s); setSessao(s); }} aoAdiar={() => { marcarEntrarDepois(); setAdiado(true); }} />;
   if (novidades.length) return <Novidades itens={novidades} aoFechar={() => setNovidades([])} />;
 
+  if (permissoes) return <div className="fixed inset-0 z-50 flex flex-col bg-fundo"><div className="mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col px-5 pb-4 pt-[max(1.5rem,env(safe-area-inset-top))]"><Permissoes aoContinuar={() => { marcarPermissoesVistas(); setPermissoes(false); }} /></div></div>;
+
   const appDoMenu = menu ? porPacote.get(menu.pacote) : undefined;
   const pasta = pastaAberta ? banco.layout.pastas.find((p) => p.id === pastaAberta) : undefined;
   const alvoAgrupar = agrupar ? porPacote.get(agrupar) : undefined;
@@ -250,15 +255,24 @@ export default function App() {
     if (!guardarPapel(url)) { falar("Não há espaço para guardar esse papel de parede."); return; }
     setPapel(url); mudar((b) => ajustarTema(b, { fundo: "foto" }));
   };
+  const doOrbe = (a: AcaoOrbe) => {
+    if (a === "menu") setMenuVazio(true);
+    else if (a === "widgets") setEstudio("widgets");
+    else if (a === "papel") setEstudio("papel" as AbaEstudio);
+    else if (a === "organizar") setOrganizar(true);
+    else gestoRef.current(a);
+  };
   const comAviso = (r: { banco: Banco; ok: boolean }, falha: string) => { setBanco(r.banco); if (!r.ok) falar(falha); };
 
 
   return (
     <>
       <Inicio banco={banco} aoMudarWidgets={(ws) => mudar((b) => ({ ...b, widgets: ws }))} porPacote={porPacote} aoAbrirApp={abrir} aoMenuApp={(pacote, origem) => setMenu({ pacote, origem })} aoAbrirPasta={setPastaAberta}
-        aoGesto={(a) => gestoRef.current(a)} aoGaveta={(abrirBusca) => (abrirBusca ? setBusca(true) : setGaveta({ busca: false }))} aoEstudio={() => setEstudio("temas")} aoMenuVazio={() => setMenuVazio(true)} papel={papel}
+        aoGesto={(a) => gestoRef.current(a)} aoGaveta={(abrirBusca) => (abrirBusca ? setBusca(true) : setGaveta({ busca: false }))} aoEstudio={() => setEstudio("temas")} aoMenuVazio={(ponto) => (banco.orbe.ligado ? setOrbe(ponto) : setMenuVazio(true))} papel={papel}
         aoMenuFavorito={(pacote) => setMenu({ pacote, origem: "favorito" })} aoMenuCategoria={(pacote) => setMenu({ pacote, origem: "categoria" })}
         aoAdicionarFavorito={() => setFavoritosAberto(true)} aoAdicionarNaCategoria={setAddCat} aoOrganizar={() => setOrganizar(true)} aoNovaCategoria={() => setNovaCat(true)} />
+
+      {orbe && <Orbe x={orbe.x} y={orbe.y} atalhos={banco.orbe.atalhos} aoFechar={() => setOrbe(null)} aoEscolher={(a) => { setOrbe(null); doOrbe(a); }} />}
 
       {favoritosAberto && <EscolherApps titulo="Favoritos" texto="Toque nos apps que ficam na tela inicial." botao="Salvar favoritos" candidatos={visiveis} jaMarcados={banco.favoritos} aoFechar={() => setFavoritosAberto(false)}
         aoConfirmar={(p) => { mudar((b) => ({ ...b, favoritos: p.slice(0, 16) })); if (p.length > 16) falar("O máximo é 16 favoritos."); }} />}

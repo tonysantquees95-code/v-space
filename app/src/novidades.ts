@@ -45,6 +45,10 @@ export const NOVIDADES: Novidade[] = [
   { id: 38, data: "2026-11-23", tipo: "correcao", titulo: "Fim da tela preta depois de atualizar", texto: "Depois de atualizar, ao tocar em Entendi nesta tela, o V-Space às vezes ficava com a tela preta. Isso foi corrigido: agora a tela inicial aparece normalmente." },
   { id: 39, data: "2026-11-24", tipo: "correcao", titulo: "Widgets de outros apps", texto: "Corrigido o erro que impedia widgets como o do Facebook de aparecerem (\"não consegui desenhar\"). Se algum ainda mostrar aviso, remova e adicione de novo." },
   { id: 40, data: "2026-11-24", tipo: "correcao", titulo: "Widgets sem o aviso de carregando por trás", texto: "Quando um widget de outro app já aparece, o texto \"Carregando o widget\" que ficava por trás dele (como na busca do Google) agora some sozinho." },
+  { id: 41, data: "2026-12-16", tipo: "novo", titulo: "Orbe de atalhos", texto: "Segure um espaço vazio da tela por 1 segundo e uma roda de atalhos aparece embaixo do dedo. O tempo (1 ou 2 segundos) e os atalhos você escolhe em Configurações, Gestos. O menu antigo está no botão Menu." },
+  { id: 42, data: "2026-12-16", tipo: "novo", titulo: "Barra de categorias embaixo", texto: "Agora dá para escolher a barra de categorias na lateral ou embaixo, em Configurações, Geral." },
+  { id: 43, data: "2026-12-16", tipo: "melhoria", titulo: "Permissões em uma tela só", texto: "Cada permissão tem o seu botão Permitir e mostra quando já está liberada, inclusive deixar o V-Space como tela inicial." },
+  { id: 44, data: "2026-12-16", tipo: "novo", titulo: "Saída de emergência", texto: "Se o V-Space travar, fechar várias vezes ou não conseguir abrir a tela, ele oferece o caminho para voltar ao seu launcher anterior." },
 ];
 
 export const ROTULO: Record<TipoNovidade, string> = { novo: "Novo", melhoria: "Melhorou", correcao: "Corrigido" };

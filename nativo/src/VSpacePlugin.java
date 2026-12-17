@@ -166,6 +166,21 @@ public class VSpacePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void instalacaoPermitida(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("permitida", Build.VERSION.SDK_INT < 26 || getContext().getPackageManager().canRequestPackageInstalls());
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void pedirInstalacao(PluginCall call) {
+        try {
+            if (Build.VERSION.SDK_INT >= 26) getContext().startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getContext().getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            call.resolve();
+        } catch (Exception e) { call.reject("Não consegui abrir os ajustes: " + e.getMessage()); }
+    }
+
+    @PluginMethod
     public void pedirPadrao(PluginCall call) {
         try {
             if (Build.VERSION.SDK_INT >= 29) {

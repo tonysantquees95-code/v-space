@@ -95,17 +95,18 @@ let vibracaoLigada = true;
 export const ligarVibracao = (v: boolean): void => { vibracaoLigada = v; };
 
 /** Aperto longo (ou botão direito do mouse): chama `aoLonga`; o toque curto continua sendo um clique normal. */
-export function usePressaoLonga(aoLonga: () => void, ms = 480) {
+export function usePressaoLonga(aoLonga: (p: { x: number; y: number }) => void, ms = 480) {
   const t = useRef<number>(0);
   const pos = useRef<{ x: number; y: number } | null>(null);
   const longo = useRef(false);
   const limpar = () => { window.clearTimeout(t.current); pos.current = null; };
-  const disparar = () => { if (longo.current) return; longo.current = true; limpar(); try { if (vibracaoLigada) navigator.vibrate?.(14); } catch { /* sem vibração */ } aoLonga(); };
+  const disparar = (x: number, y: number) => { if (longo.current) return; longo.current = true; limpar(); try { if (vibracaoLigada) navigator.vibrate?.(14); } catch { /* sem vibração */ } aoLonga({ x, y }); };
   return {
-    onPointerDown: (e: React.PointerEvent) => { longo.current = false; pos.current = { x: e.clientX, y: e.clientY }; t.current = window.setTimeout(disparar, ms); },
+    onPointerDown: (e: React.PointerEvent) => { longo.current = false; if (e.button > 0) return; const x = e.clientX, y = e.clientY; pos.current = { x, y }; window.clearTimeout(t.current); t.current = window.setTimeout(() => disparar(x, y), ms); },
     onPointerMove: (e: React.PointerEvent) => { if (pos.current && Math.hypot(e.clientX - pos.current.x, e.clientY - pos.current.y) > 10) limpar(); },
     onPointerUp: limpar, onPointerLeave: limpar, onPointerCancel: limpar,
-    onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); disparar(); },
+    // com o dedo ainda apertado quem decide é o temporizador (o Android manda este aviso aos 0,5 s)
+    onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); if (!pos.current) disparar(e.clientX, e.clientY); },
     /** true se este toque foi um aperto longo (e portanto não deve abrir o app) */
     foiLongo: () => { const v = longo.current; longo.current = false; return v; },
   };

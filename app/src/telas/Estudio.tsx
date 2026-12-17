@@ -1,3 +1,5 @@
+import { ORBE_NOMES } from "./Orbe";
+import { ACOES_ORBE, MAX_ORBE, MIN_ORBE, limparOrbe, type Trilho } from "../dados.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FeedbackDoApp } from "./FeedbackDoApp";
 import {
@@ -566,6 +568,24 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
       );
       case "config/gestos": return (
         <div className="space-y-4">
+          <Cartao titulo="Orbe de atalhos">
+            <Linha titulo="Abrir ao segurar um espaço vazio" texto="Uma roda de atalhos aparece embaixo do dedo. Desligado, segurar abre o menu direto."><Interruptor rotulo="Orbe de atalhos" ligado={banco.orbe.ligado} aoMudar={(v) => aoMudar((b) => ({ ...b, orbe: { ...b.orbe, ligado: v } }))} /></Linha>
+            {banco.orbe.ligado && <>
+              <p className="mb-2 mt-3 text-sm text-suave">Tempo segurando</p>
+              <Seletor<"1" | "2"> rotulo="Tempo segurando" valor={banco.orbe.espera === 2000 ? "2" : "1"} opcoes={[{ id: "1", nome: "1 segundo" }, { id: "2", nome: "2 segundos" }]} aoMudar={(v) => aoMudar((b) => ({ ...b, orbe: { ...b.orbe, espera: v === "2" ? 2000 : 1000 } }))} />
+              <p className="mb-2 mt-4 text-sm text-suave">Atalhos da roda (de {MIN_ORBE} a {MAX_ORBE}; o Menu fica sempre)</p>
+              <div role="group" aria-label="Atalhos da roda" className="flex flex-wrap gap-3">
+                {ACOES_ORBE.map((a) => {
+                  const sel = banco.orbe.atalhos.includes(a);
+                  const n = banco.orbe.atalhos.length;
+                  return <button key={a} type="button" aria-pressed={sel} disabled={a === "menu" || (sel ? n <= MIN_ORBE : n >= MAX_ORBE)} onClick={() => aoMudar((b) => ({ ...b, orbe: limparOrbe({ ...b.orbe, atalhos: sel ? b.orbe.atalhos.filter((x) => x !== a) : [...b.orbe.atalhos, a] }) }))}
+                    className={`flex min-h-11 items-center gap-2 rounded-[var(--raio-botao,0.75rem)] border-2 px-4 text-sm ${sel ? "border-neon bg-neon/25 font-bold text-white" : "border-white/20 bg-white/5 text-texto disabled:opacity-40"}`}>
+                    {sel && <span className="text-neon"><Icone nome="ok" tam={16} /></span>}{ORBE_NOMES[a].nome}
+                  </button>;
+                })}
+              </div>
+            </>}
+          </Cartao>
           <Cartao titulo="Deslizar para cima"><Seletor<Gesto> rotulo="Deslizar para cima" valor={banco.gesto} opcoes={GESTOS} aoMudar={(v) => aoMudar((b) => ({ ...b, gesto: v }))} /></Cartao>
           <Cartao titulo="Deslizar para baixo"><Seletor<AcaoGesto> rotulo="Deslizar para baixo" valor={banco.gestos.baixo} opcoes={[{ id: "nada", nome: "Nada" }, { id: "gaveta", nome: "Todos os apps" }, { id: "pesquisa", nome: "Pesquisar" }, { id: "estudio", nome: "Abrir o Estúdio" }, { id: "seguro", nome: "Espaço seguro" }, { id: "bloquear", nome: "Bloquear/liberar layout" }]} aoMudar={(v) => aoMudar((b) => ({ ...b, gestos: { ...b.gestos, baixo: v } }))} /></Cartao>
           <Cartao titulo="Toque duplo na tela vazia"><Seletor<AcaoGesto> rotulo="Toque duplo" valor={banco.gestos.duplo} opcoes={[{ id: "nada", nome: "Nada" }, { id: "gaveta", nome: "Todos os apps" }, { id: "pesquisa", nome: "Pesquisar" }, { id: "estudio", nome: "Abrir o Estúdio" }, { id: "seguro", nome: "Espaço seguro" }, { id: "bloquear", nome: "Bloquear/liberar layout" }]} aoMudar={(v) => aoMudar((b) => ({ ...b, gestos: { ...b.gestos, duplo: v } }))} /></Cartao>
@@ -577,6 +597,7 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
       );
       case "config/geral": return (
         <div className="space-y-4">
+          <Cartao titulo="Barra de categorias"><Seletor<Trilho> rotulo="Posição da barra de categorias" valor={banco.trilho} opcoes={[{ id: "lateral", nome: "Na lateral" }, { id: "inferior", nome: "Embaixo" }]} aoMudar={(v) => aoMudar((b) => ({ ...b, trilho: v }))} /></Cartao>
           <Cartao><Linha titulo="Vibrar ao segurar" texto="Uma vibração curta quando o aperto longo abre um menu."><Interruptor rotulo="Vibrar ao segurar" ligado={banco.vibrar} aoMudar={(v) => aoMudar((b) => ({ ...b, vibrar: v }))} /></Linha></Cartao>
           <Cartao><Linha titulo="Relógio" texto="Hora e data no alto da tela inicial."><Interruptor rotulo="Relógio da tela inicial" ligado={banco.relogio} aoMudar={(v) => aoMudar((b) => ({ ...b, relogio: v }))} /></Linha></Cartao>
           <Cartao><Linha titulo="Selos de notificação" texto="Número de notificações nos ícones."><Interruptor rotulo="Selos nos ícones" ligado={t.selos} aoMudar={(v) => aoMudar((b) => ajustarTema(b, { selos: v }))} /></Linha></Cartao>

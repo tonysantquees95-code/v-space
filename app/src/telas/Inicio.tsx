@@ -21,7 +21,7 @@ const data = (d: Date) => d.toLocaleDateString("pt-BR", { weekday: "long", day: 
 interface Props {
   banco: Banco; porPacote: Map<string, AppInfo>;
   aoAbrirApp: (pacote: string) => void; aoMenuApp: (pacote: string, origem: "tela" | "dock") => void; aoAbrirPasta: (id: string) => void;
-  aoGaveta: (busca: boolean) => void; aoGesto?: (a: AcaoGesto) => void; aoEstudio: () => void; aoMenuVazio: () => void; papel: string | null;
+  aoGaveta: (busca: boolean) => void; aoGesto?: (a: AcaoGesto) => void; aoEstudio: () => void; aoMenuVazio: (p: { x: number; y: number }) => void; papel: string | null;
   aoMudarWidgets?: (ws: Banco["widgets"]) => void; aoMenuFavorito?: (pacote: string) => void; aoMenuCategoria?: (pacote: string) => void; aoAdicionarFavorito?: () => void; aoAdicionarNaCategoria?: (id: string) => void; aoOrganizar?: () => void; aoNovaCategoria?: () => void; abaInicial?: string;
 }
 
@@ -29,7 +29,7 @@ interface Props {
 function CorpoCategorias(props: Props) {
   const { banco, porPacote, aoAbrirApp, aoMenuFavorito, aoMenuCategoria, aoGaveta, aoMenuVazio, aoAdicionarFavorito, aoAdicionarNaCategoria, aoOrganizar, aoNovaCategoria, abaInicial } = props;
   const [aba, setAba] = useState(abaInicial ?? "inicio");
-  const vazio = usePressaoLonga(aoMenuVazio);
+  const vazio = usePressaoLonga(aoMenuVazio, banco.orbe.ligado ? banco.orbe.espera : 480);
   const t = banco.tema;
   const todos = [...porPacote.values()];
   const usos = usosDosApps();
@@ -48,8 +48,8 @@ function CorpoCategorias(props: Props) {
   const arrasto = useRef<{ x: number; y: number } | null>(null);
   const trocar = (delta: 1 | -1) => { const k = ordem.indexOf(aba); const n = ordem[k + delta]; if (n) setAba(n); };
   return (
-    <div className="cat-area"
-      onTouchStart={(e) => { const c = e.touches[0]!; arrasto.current = (e.target as Element).closest?.(".widgets-area, .widget-acoes") ? null : { x: c.clientX, y: c.clientY }; }}
+    <div className="cat-area" data-trilho={banco.trilho}
+      onTouchStart={(e) => { const c = e.touches[0]!; arrasto.current = (e.target as Element).closest?.(".widgets-area, .widget-acoes, .lado") ? null : { x: c.clientX, y: c.clientY }; }}
       onTouchEnd={(e) => { const s = arrasto.current; arrasto.current = null; if (!s) return; const c = e.changedTouches[0]!; const dx = c.clientX - s.x, dy = c.clientY - s.y; if (Math.abs(dx) > 70 && Math.abs(dy) < 55) trocar(dx < 0 ? 1 : -1); }}>
       <div className="cat-corpo" {...eventosVazio}>
         {ativa ? (
@@ -66,7 +66,7 @@ function CorpoCategorias(props: Props) {
         {!ativa && !lista.length && !pode && <p className="cat-vazio">Nenhum favorito ainda.</p>}
       </div>
       <div className="lado">
-      <FaixaAtalhos banco={banco} widgets={banco.widgets} vertical />
+      <FaixaAtalhos banco={banco} widgets={banco.widgets} vertical={banco.trilho === "lateral"} />
       <nav className="trilho" aria-label="Categorias">
         <button type="button" className="trilho-item" aria-pressed={aba === "inicio"} aria-label="Favoritos e widgets" onClick={() => setAba("inicio")}><Icone nome="estrela" tam={22} /></button>
         {visiveis.map((c) => <button key={c.id} type="button" className="trilho-item" style={c.cor ? ({ "--cor-cat": c.cor } as React.CSSProperties) : undefined} data-cor={!!c.cor} aria-pressed={aba === c.id} aria-label={`${c.nome}, ${cont[c.id] ?? 0} apps`} onClick={() => setAba(c.id)}><Icone nome={c.icone} tam={22} /></button>)}
@@ -83,7 +83,7 @@ function CorpoCategorias(props: Props) {
 function CorpoMinimalista(props: Props) {
   const { banco, porPacote, aoAbrirApp, aoMenuFavorito, aoGaveta, aoMenuVazio } = props;
   const agora = useRelogio();
-  const vazio = usePressaoLonga(aoMenuVazio);
+  const vazio = usePressaoLonga(aoMenuVazio, banco.orbe.ligado ? banco.orbe.espera : 480);
   const favoritos = banco.favoritos.map((p) => porPacote.get(p)).filter((a): a is AppInfo => !!a && !banco.ocultos.includes(a.pacote));
   return (
     <div className="mini-corpo" onPointerDown={(e) => { if (e.target === e.currentTarget) vazio.onPointerDown(e); }} onPointerMove={vazio.onPointerMove} onPointerUp={vazio.onPointerUp} onPointerLeave={vazio.onPointerLeave} onPointerCancel={vazio.onPointerCancel}>
@@ -147,7 +147,7 @@ export function Inicio(props: Props) {
   const pager = useRef<HTMLDivElement>(null);
   const [pg, setPg] = useState(0);
   const toque = useRef<{ x: number; y: number } | null>(null);
-  const vazio = usePressaoLonga(aoMenuVazio);
+  const vazio = usePressaoLonga(aoMenuVazio, banco.orbe.ligado ? banco.orbe.espera : 480);
   const soNoVazio = (e: { target: unknown; currentTarget: unknown }) => e.target === e.currentTarget;
   const { colunas, linhas, paginas, dock, pastas } = banco.layout;
   const t = banco.tema;
