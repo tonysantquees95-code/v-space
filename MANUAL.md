@@ -26,6 +26,7 @@ Uma linha por mudança que valha lembrar (a mais nova em cima). O Painel Dev tam
 
 | Data | O que mudou | Onde |
 | --- | --- | --- |
+| 2026-12-17 | Ilha só mostra o que se mexe (regra em um arquivo); busca no topo; relógio fixo nas categorias; organizador com limite de tempo | `app/src/ilha.ts`, `telas/Inicio.tsx`, `telas/Busca.tsx`, `telas/Organizar.tsx` |
 | 2026-12-17 | Temas entrou em Visual; favoritos embaixo; telas abertas em duplicidade passam a ler o mesmo estado; Organizar ganhou opção sem IA | `app/src/telas/Estudio.tsx`, `App.tsx`, `telas/Organizar.tsx` |
 | 2026-12-17 | Visual da prévia aprovada: cenas, relógio grande, ilha com notificações (título e texto, só na tela) | `visual.ts`, `cenas.js`, `telas/Ilha.tsx`, `telas/Relogio.tsx`, `MusicaListener.java` |
 | 2026-12-16 | Orbe de atalhos, barra de categorias lateral ou embaixo, permissões com botão na abertura | `telas/Orbe.tsx`, `telas/Apresentacao.tsx`, `dados.ts` |

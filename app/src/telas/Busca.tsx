@@ -16,7 +16,7 @@ function Linha({ icone, titulo, sub, aoClicar, glifo }: { icone?: NomeIcone; tit
   );
 }
 
-/** Busca universal: apps, configurações do V-Space e web. Os melhores resultados ficam perto do teclado. */
+/** Busca universal: apps, configurações do V-Space e web. O campo fica no alto (o teclado não cobre) e o melhor resultado logo abaixo. */
 export function Busca({ apps, aoFechar, aoAbrirApp, aoAjuste, aoWeb }: { apps: AppInfo[]; aoFechar: () => void; aoAbrirApp: (pacote: string) => void; aoAjuste: (destino: string) => void; aoWeb: (url: string) => void }) {
   const [q, setQ] = useState("");
   const [aba, setAba] = useState<Aba>("tudo");
@@ -56,6 +56,20 @@ export function Busca({ apps, aoFechar, aoAbrirApp, aoAjuste, aoWeb }: { apps: A
 
   return (
     <div className="busca" role="dialog" aria-modal="true" aria-label="Pesquisar">
+      <div className="busca-barra">
+        <label className="busca-campo">
+          <Icone nome="pesquisa" tam={20} />
+          <input ref={campo} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Pesquise qualquer coisa" aria-label="Pesquise qualquer coisa" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
+            onKeyDown={(e) => { if (e.key === "Enter") abrirMelhor(); }} />
+          {q ? <button type="button" aria-label="Limpar a busca" onClick={() => { setQ(""); campo.current?.focus(); }} className="grid size-9 flex-none place-items-center text-suave"><Icone nome="fechar" tam={18} /></button> : null}
+        </label>
+        <button type="button" onClick={aoFechar} aria-label="Fechar a pesquisa" className="botao-vidro"><Icone nome="fechar" /></button>
+      </div>
+      {termo && (
+        <div className="flex flex-none gap-2 overflow-x-auto px-3 pb-2" role="tablist" aria-label="Tipo de resultado">
+          {(["tudo", "apps", "config", "web"] as Aba[]).map((a) => <button key={a} type="button" role="tab" aria-selected={aba === a} onClick={() => setAba(a)} className="busca-chip busca-aba">{rotuloAba(a, a === "apps" ? achadosApps.length : a === "config" ? achadosAjustes.length : undefined)}</button>)}
+        </div>
+      )}
       <div className="busca-lista">
         <div className="busca-conteudo">
           {!termo ? (
@@ -76,7 +90,13 @@ export function Busca({ apps, aoFechar, aoAbrirApp, aoAjuste, aoWeb }: { apps: A
             </>
           ) : (
             <>
-              {(aba === "tudo" || aba === "web") && secao(aba === "web" ? "Pesquisar em" : "Web", verWeb.map((l) => <Linha key={l.id} icone="pesquisa" titulo={l.nome} sub="Abre no seu navegador" aoClicar={() => abrirWeb(l)} />))}
+              {aba === "tudo" && melhor && secao("Melhor resultado · a tecla Pesquisar abre", (
+                <div className="rounded-2xl border border-borda bg-white/5">
+                  {melhor.tipo === "app" && <Linha glifo={melhor.app} titulo={melhor.app.nome} sub="Abrir aplicativo" aoClicar={() => abrirApp(melhor.app)} />}
+                  {melhor.tipo === "ajuste" && <Linha icone="engrenagem" titulo={melhor.ajuste.titulo} sub={melhor.ajuste.onde} aoClicar={() => abrirAjuste(melhor.ajuste)} />}
+                  {melhor.tipo === "web" && <Linha icone="pesquisa" titulo={melhor.link.nome} sub="Abre no seu navegador" aoClicar={() => abrirWeb(melhor.link)} />}
+                </div>
+              ))}
               {(aba === "tudo" || aba === "config") && verAjustes.length > 0 && secao("Configurações do V-Space", verAjustes.map((a) => <Linha key={a.titulo} icone="engrenagem" titulo={a.titulo} sub={a.onde} aoClicar={() => abrirAjuste(a)} />))}
               {(aba === "tudo" || aba === "apps") && contatos.length > 0 && secao("Contatos", contatos.map((x) => <Linha key={x.nome + x.numero} icone="telefone" titulo={x.nome} sub={`${x.numero} · toque para ligar`} aoClicar={() => { guardarBusca(termo); void motor.discar(x.numero); }} />))}
               {(aba === "tudo" || aba === "apps") && contatosOk === false && termo.length >= 2 && (
@@ -86,32 +106,12 @@ export function Busca({ apps, aoFechar, aoAbrirApp, aoAjuste, aoWeb }: { apps: A
                 </div>
               )}
               {(aba === "tudo" || aba === "apps") && verApps.length > 0 && secao("Aplicativos", verApps.map((a) => <Linha key={a.pacote} glifo={a} titulo={a.nome} sub="Abrir aplicativo" aoClicar={() => abrirApp(a)} />))}
+              {(aba === "tudo" || aba === "web") && secao(aba === "web" ? "Pesquisar em" : "Web", verWeb.map((l) => <Linha key={l.id} icone="pesquisa" titulo={l.nome} sub="Abre no seu navegador" aoClicar={() => abrirWeb(l)} />))}
               {aba === "config" && !verAjustes.length && <p className="px-2 text-sm text-suave">Nenhuma configuração com “{termo}”.</p>}
               {aba === "apps" && !verApps.length && <p className="px-2 text-sm text-suave">Nenhum app com “{termo}”.</p>}
-              {aba === "tudo" && melhor && secao("Melhor resultado · a tecla Pesquisar abre", (
-                <div className="rounded-2xl border border-borda bg-white/5">
-                  {melhor.tipo === "app" && <Linha glifo={melhor.app} titulo={melhor.app.nome} sub="Abrir aplicativo" aoClicar={() => abrirApp(melhor.app)} />}
-                  {melhor.tipo === "ajuste" && <Linha icone="engrenagem" titulo={melhor.ajuste.titulo} sub={melhor.ajuste.onde} aoClicar={() => abrirAjuste(melhor.ajuste)} />}
-                  {melhor.tipo === "web" && <Linha icone="pesquisa" titulo={melhor.link.nome} sub="Abre no seu navegador" aoClicar={() => abrirWeb(melhor.link)} />}
-                </div>
-              ))}
             </>
           )}
         </div>
-      </div>
-      {termo && (
-        <div className="flex flex-none gap-2 overflow-x-auto px-3 pb-2" role="tablist" aria-label="Tipo de resultado">
-          {(["tudo", "apps", "config", "web"] as Aba[]).map((a) => <button key={a} type="button" role="tab" aria-selected={aba === a} onClick={() => setAba(a)} className="busca-chip busca-aba">{rotuloAba(a, a === "apps" ? achadosApps.length : a === "config" ? achadosAjustes.length : undefined)}</button>)}
-        </div>
-      )}
-      <div className="busca-barra">
-        <label className="busca-campo">
-          <Icone nome="pesquisa" tam={20} />
-          <input ref={campo} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Pesquise qualquer coisa" aria-label="Pesquise qualquer coisa" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
-            onKeyDown={(e) => { if (e.key === "Enter") abrirMelhor(); }} />
-          {q ? <button type="button" aria-label="Limpar a busca" onClick={() => { setQ(""); campo.current?.focus(); }} className="grid size-9 flex-none place-items-center text-suave"><Icone nome="fechar" tam={18} /></button> : null}
-        </label>
-        <button type="button" onClick={aoFechar} aria-label="Fechar a pesquisa" className="botao-vidro"><Icone nome="fechar" /></button>
       </div>
     </div>
   );

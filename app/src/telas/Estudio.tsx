@@ -564,10 +564,10 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
       );
       case "visual/ilha": return (
         <div className="space-y-4">
-          <Cartao><Linha titulo="Mostrar a ilha" texto="No alto da tela: música e notificações."><Interruptor rotulo="Mostrar a ilha" ligado={banco.visual.ilha} aoMudar={(ilha) => mudarVisual({ ilha })} /></Linha></Cartao>
+          <Cartao><Linha titulo="Mostrar a ilha" texto="No alto da tela: música, corridas e entregas."><Interruptor rotulo="Mostrar a ilha" ligado={banco.visual.ilha} aoMudar={(ilha) => mudarVisual({ ilha })} /></Linha></Cartao>
           <Cartao titulo="Formato"><Seletor<"Pílula" | "Notch"> rotulo="Formato da ilha" valor={banco.visual.forma} opcoes={[{ id: "Pílula", nome: "Pílula" }, { id: "Notch", nome: "Notch" }]} aoMudar={(forma) => mudarVisual({ forma })} /></Cartao>
           <Cartao titulo="Carinha"><Seletor<(typeof FACES)[number]> rotulo="Carinha da ilha" valor={banco.visual.face} opcoes={FACES.map((f) => ({ id: f, nome: f }))} aoMudar={(face) => mudarVisual({ face })} /></Cartao>
-          <Cartao><Linha titulo="Notificações na ilha" texto="Precisa do acesso às notificações. O texto é mostrado só na tela e não sai do aparelho."><Interruptor rotulo="Notificações na ilha" ligado={banco.visual.avisos} aoMudar={(avisos) => mudarVisual({ avisos })} /></Linha></Cartao>
+          <Cartao><Linha titulo="Corridas e entregas na ilha" texto="Uber, 99, entregas, rota e cronômetro. Mensagens, banco e e-mail ficam na barra do Android. Precisa do acesso às notificações."><Interruptor rotulo="Corridas e entregas na ilha" ligado={banco.visual.avisos} aoMudar={(avisos) => mudarVisual({ avisos })} /></Linha></Cartao>
           <Cartao><Linha titulo="Esconder o conteúdo" texto="Mostra só o nome do app."><Interruptor rotulo="Esconder o conteúdo" ligado={banco.visual.sigilo} aoMudar={(sigilo) => mudarVisual({ sigilo })} /></Linha></Cartao>
         </div>
       );

@@ -191,10 +191,12 @@ html[data-pasta="contorno"] .glifo-pasta { background: transparent; border: 2px 
 .cat-titulo { font-size: clamp(28px, 9vw, 38px); font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; color: #fff; text-shadow: 0 2px 10px #000a; overflow-wrap: anywhere; }
 .cat-sub { margin-top: 4px; font-size: 15px; color: #ffffffcc; text-shadow: 0 1px 6px #000a; }
 .cat-secao { padding: 14px 12px 8px; font-size: 20px; font-weight: 600; color: #fff; text-shadow: 0 1px 6px #000a; }
-/* favoritos sempre embaixo, como na prévia; relógio no alto */
-.cat-corpo[data-inicio="true"] { display: flex; flex-direction: column; }
-.cat-corpo[data-inicio="true"] > * { flex-shrink: 0; }
-.cat-corpo[data-inicio="true"] > .cat-embaixo { margin-top: auto; }
+/* relógio fixo no alto; o nome da pasta e os ícones ficam embaixo, perto do dedo */
+.cat-corpo { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+.cat-corpo > .hora { flex: none; pointer-events: none; container-type: inline-size; }
+.cat-rolagem { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; padding-bottom: 24px; }
+.cat-rolagem::-webkit-scrollbar { display: none; }
+.cat-baixo { margin-top: auto; flex-shrink: 0; }
 .cat-vazio { padding: 8px 12px; color: #ffffffb3; }
 .cat-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--icone-tam, 56) * 1px + 18px), 1fr)); gap: 14px 4px; align-items: start; min-height: 24px; }
 .cat-grade .app-cel { align-self: start; }
@@ -209,7 +211,7 @@ html[data-pasta="contorno"] .glifo-pasta { background: transparent; border: 2px 
 /* Busca universal: resultados encostados embaixo (perto do teclado), campo na base */
 .busca { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: #070a14f2; backdrop-filter: blur(18px); padding-top: var(--barra-topo, env(safe-area-inset-top, 0px)); padding-bottom: max(var(--barra-base, env(safe-area-inset-bottom, 0px)), var(--teclado, 0px)); }
 .busca-lista { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 12px 10px 4px; }
-.busca-conteudo { margin-top: auto; width: 100%; max-width: 36rem; margin-left: auto; margin-right: auto; }
+.busca-conteudo { width: 100%; max-width: 36rem; margin-left: auto; margin-right: auto; }
 .busca-barra { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px 10px; max-width: 36rem; width: 100%; margin: 0 auto; }
 .busca-campo { flex: 1; min-width: 0; min-height: 50px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: 999px; background: #ffffff14; border: 1px solid #ffffff26; color: var(--color-texto); }
 .busca-campo input { flex: 1; min-width: 0; background: transparent; outline: none; font-size: 16px; color: inherit; }
@@ -660,3 +662,19 @@ html[data-cores="pb"] .glifo img { filter: grayscale(1); }
   .inicio[data-ilha="true"] .inicio-estudio { top: -44px; }
   .inicio:not([data-ilha="true"]) .inicio-topo { margin-top: 0; height: 50px; }
 }
+
+/* relógio medido pela largura da coluna (igual na tela e na prévia), sem passar por cima da barra da direita */
+.cat-corpo .hora-num { font-size: clamp(52px, min(25cqw, 14vh), 170px); }
+.cat-corpo .hora-num.empilhado { font-size: clamp(52px, min(30cqw, 11vh), 140px); }
+.cat-corpo .hora-num.analogico svg { width: min(52cqw, 19vh, 220px); }
+/* barra da direita mais fina */
+.lado { width: 46px; right: 6px; }
+.lado .trilho { width: 46px; padding: 5px 2px; }
+.lado .trilho-item { width: 40px; height: 40px; }
+.atalhos-v .atalho, .atalhos-v .atalho:has(svg[viewBox="0 0 40 40"]) { width: 40px; min-width: 40px; height: 40px; }
+.cat-area[data-trilho="lateral"] .cat-corpo { padding-right: 62px; }
+.cat-area[data-trilho="inferior"] .lado { width: auto; }
+.cat-area[data-trilho="inferior"] .lado .trilho { width: 100%; }
+.ilha-topo[data-parada="true"] { justify-content: center; }
+/* tela baixa (deitado): tudo rola junto, senão o relógio toma o lugar dos apps */
+@media (max-height: 560px) { .cat-corpo { overflow-y: auto; } .cat-rolagem { flex: none; overflow: visible; } .cat-corpo > .hora { pointer-events: auto; } }

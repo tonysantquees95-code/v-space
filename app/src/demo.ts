@@ -27,8 +27,8 @@ const avisar = (msg: string) => { try { window.dispatchEvent(new CustomEvent("de
 let demoContatos = false;
 let demoTocando = true;
 let demoAvisos = [
-  { id: "1", pacote: "demo.email", app: "Mensagens", titulo: "Maria", texto: "Chego em 10 minutos" },
-  { id: "2", pacote: "demo.musica", app: "Entregas", titulo: "Pedido a caminho", texto: "O motorista chega em 4 min" },
+  { id: "1", pacote: "com.ubercab", app: "Uber", titulo: "Motorista a caminho", texto: "Chega em 4 min" },
+  { id: "2", pacote: "br.com.brainweb.ifood", app: "iFood", titulo: "Pedido a caminho", texto: "O entregador saiu agora" },
 ];
 export const motorDemo: Motor = {
   nome: "demo",

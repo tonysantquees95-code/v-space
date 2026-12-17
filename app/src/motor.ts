@@ -3,7 +3,7 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { AppInfo } from "./dados.ts";
 import type { Bateria, Evento } from "./widgets";
 
-export interface AvisoDoAparelho { id: string; pacote: string; app: string; titulo: string; texto: string }
+export interface AvisoDoAparelho { id: string; pacote: string; app: string; titulo: string; texto: string; categoria?: string; fixo?: boolean }
 export interface Musica { tem: boolean; pacote?: string; app?: string; titulo?: string; artista?: string; tocando?: boolean; capa?: string }
 export interface Sistema { wifi: boolean; movel: boolean; volume: number }
 export type ComandoMusica = "pausar" | "tocar" | "proxima" | "anterior" | "parar";

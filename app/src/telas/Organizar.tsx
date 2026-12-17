@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { aplicarOrganizacao, classificarLocal, previaOrganizacao } from "../categorias.ts";
 import type { AppInfo, Banco } from "../dados.ts";
 import { Icone } from "../icones";
-import { organizarComIA, SemSessao } from "../organizar";
+import { organizarComIA, SemSessao, TEMPO_IA_MS } from "../organizar";
 import { Aviso, Botao, Folha } from "../ui";
 import { Glifo } from "./IconeApp";
 
@@ -12,11 +12,19 @@ type Fase = { f: "inicio" } | { f: "pensando" } | { f: "erro"; msg: string; logi
 export function Organizar({ banco, apps, token, aoPedirConta, aoMudar, aoFechar }: { banco: Banco; apps: AppInfo[]; token: string; aoPedirConta: () => void; aoMudar: (f: (b: Banco) => Banco) => void; aoFechar: () => void }) {
   const [fase, setFase] = useState<Fase>({ f: "inicio" });
   const nomeDe = (id: string) => banco.categorias.find((c) => c.id === id)?.nome ?? id;
+  // cada pedido tem um número: resposta que chega depois de a pessoa desistir é ignorada
+  const vez = useRef(0);
   const pedir = async () => {
+    const minha = ++vez.current;
     setFase({ f: "pensando" });
-    try { setFase({ f: "previa", mapa: await organizarComIA(banco, apps, token) }); }
-    catch (e) { setFase({ f: "erro", msg: e instanceof Error ? e.message : "Não consegui organizar agora.", login: e instanceof SemSessao }); }
+    // limite próprio: no aparelho o pedido já ficou sem responder e sem dar erro
+    let relogio = 0;
+    const limite = new Promise<never>((_, falha) => { relogio = window.setTimeout(() => falha(new Error("A IA demorou demais para responder.")), TEMPO_IA_MS); });
+    try { const mapa = await Promise.race([organizarComIA(banco, apps, token), limite]); if (minha === vez.current) setFase({ f: "previa", mapa }); }
+    catch (e) { if (minha === vez.current) setFase({ f: "erro", msg: e instanceof Error ? e.message : "Não consegui organizar agora.", login: e instanceof SemSessao }); }
+    finally { window.clearTimeout(relogio); }
   };
+  const semIA = () => { vez.current++; setFase({ f: "previa", mapa: mapaDoAparelho() }); };
   // sem IA: cada app que você não mexeu à mão vai para a categoria que o aparelho reconhece
   const mapaDoAparelho = () => Object.fromEntries(apps.filter((a) => !banco.manuais.includes(a.pacote)).map((a) => [a.pacote, classificarLocal(a)]));
   const previa = fase.f === "previa" ? previaOrganizacao(banco, apps, fase.mapa) : [];
@@ -26,15 +34,20 @@ export function Organizar({ banco, apps, token, aoPedirConta, aoMudar, aoFechar 
       {fase.f === "inicio" && (
         <div className="space-y-3">
           <Botao variante="primario" className="w-full" onClick={() => void pedir()}><span className="inline-flex items-center gap-2"><Icone nome="brilho" tam={20} />Organizar agora</span></Botao>
-          <Botao className="w-full" onClick={() => setFase({ f: "previa", mapa: mapaDoAparelho() })}>Organizar pelo aparelho, sem IA</Botao>
+          <Botao className="w-full" onClick={semIA}>Organizar pelo aparelho, sem IA</Botao>
         </div>
       )}
-      {fase.f === "pensando" && <p role="status" className="py-6 text-center text-suave">Organizando seus apps…</p>}
+      {fase.f === "pensando" && (
+        <div className="space-y-3">
+          <p role="status" className="py-4 text-center text-suave">Organizando seus apps… (até 30 segundos)</p>
+          <Botao className="w-full" onClick={semIA}>Organizar pelo aparelho, sem IA</Botao>
+        </div>
+      )}
       {fase.f === "erro" && (
         <div className="space-y-3">
           <Aviso tom="erro">{fase.msg}</Aviso>
           {fase.login ? <Botao variante="primario" className="w-full" onClick={aoPedirConta}>Entrar com o Vetorial ID</Botao> : <Botao variante="primario" className="w-full" onClick={() => void pedir()}>Tentar de novo</Botao>}
-          <Botao className="w-full" onClick={() => setFase({ f: "previa", mapa: mapaDoAparelho() })}>Organizar pelo aparelho, sem IA</Botao>
+          <Botao className="w-full" onClick={semIA}>Organizar pelo aparelho, sem IA</Botao>
           <Botao className="w-full" onClick={aoFechar}>Fechar</Botao>
         </div>
       )}

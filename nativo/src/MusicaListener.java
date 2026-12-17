@@ -22,11 +22,11 @@ public class MusicaListener extends NotificationListenerService {
     @Override public void onDestroy() { if (instancia == this) instancia = null; super.onDestroy(); }
 
     private static boolean mostravel(Notification n) {
-        return n != null && (n.flags & Notification.FLAG_GROUP_SUMMARY) == 0 && (n.flags & Notification.FLAG_ONGOING_EVENT) == 0
-            && !Notification.CATEGORY_TRANSPORT.equals(n.category);
+        // as fixas entram: é nelas que ficam a corrida, a entrega e a rota (a tela escolhe o que a ilha mostra)
+        return n != null && (n.flags & Notification.FLAG_GROUP_SUMMARY) == 0 && !Notification.CATEGORY_TRANSPORT.equals(n.category);
     }
 
-    /** As notificações que a ilha mostra, da mais nova para a mais antiga (no máximo 20). */
+    /** As notificações que a ilha mostra, da mais nova para a mais antiga (no máximo 80). */
     public static List<StatusBarNotification> ativas() {
         List<StatusBarNotification> r = new ArrayList<>();
         MusicaListener l = instancia;
@@ -36,7 +36,7 @@ public class MusicaListener extends NotificationListenerService {
             if (todas != null) for (StatusBarNotification s : todas) if (mostravel(s.getNotification())) r.add(s);
             Collections.sort(r, (a, b) -> Long.compare(b.getPostTime(), a.getPostTime()));
         } catch (Throwable ignora) { }
-        return r.size() > 20 ? new ArrayList<>(r.subList(0, 20)) : r;
+        return r.size() > 80 ? new ArrayList<>(r.subList(0, 80)) : r;
     }
 
     public static void dispensar(String chave) {

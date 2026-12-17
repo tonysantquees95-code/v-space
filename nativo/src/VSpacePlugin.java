@@ -182,6 +182,8 @@ public class VSpacePlugin extends Plugin {
             o.put("app", app);
             o.put("titulo", titulo == null ? "" : titulo.toString());
             o.put("texto", texto == null ? "" : texto.toString());
+            o.put("categoria", n.category == null ? "" : n.category);
+            o.put("fixo", (n.flags & android.app.Notification.FLAG_ONGOING_EVENT) != 0);
             lista.put(o);
         }
         JSObject r = new JSObject();

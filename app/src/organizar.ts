@@ -5,6 +5,7 @@ import { ehDinamica } from "./dados.ts";
 import type { AppInfo, Banco } from "./dados.ts";
 
 export const MAX_APPS_IA = 240;
+export const TEMPO_IA_MS = 30_000;
 
 /** Mapa { pacote: idDaCategoria } vindo da IA. Lança Error com texto simples para mostrar à pessoa. */
 export class SemSessao extends Error { constructor() { super("Entre com o Vetorial ID para usar a IA."); } }
@@ -23,7 +24,7 @@ export async function organizarComIA(banco: Banco, apps: AppInfo[], token = ""):
   let r: Response;
   try {
     r = await fetch(`${SERVIDOR}/organizar`, {
-      method: "POST", headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, signal: AbortSignal.timeout(75_000),
+      method: "POST", headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, signal: AbortSignal.timeout(TEMPO_IA_MS),
       body: JSON.stringify({ categorias: banco.categorias.filter((c) => !ehDinamica(c)).map((c) => ({ id: c.id, nome: c.nome })), apps: lista.map((a) => ({ pacote: a.pacote, nome: a.nome })) }),
     });
   } catch (e) { throw new Error((e as Error)?.name === "TimeoutError" ? "A IA demorou demais para responder. Tente de novo." : "Sem internet agora. A organização do aparelho continua valendo."); }
