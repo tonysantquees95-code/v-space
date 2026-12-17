@@ -209,6 +209,7 @@ export default function App() {
   useEffect(() => { (window as unknown as { __vspacePronto?: boolean }).__vspacePronto = true; }, []);
   useEffect(() => { definirPrefsWidgets(banco.prefsWidgets.unidade, banco.prefsWidgets.semana); document.documentElement.dataset.fundoExterno = banco.prefsWidgets.fundoExterno; }, [banco.prefsWidgets]);
   useEffect(() => { ligarVibracao(banco.vibrar); }, [banco.vibrar]);
+  useEffect(() => { document.documentElement.dataset.barraPreta = String(banco.visual.barraPreta); }, [banco.visual.barraPreta]);
   useEffect(() => { void motor.configurarIlha({ fora: banco.visual.ilha && banco.visual.ilhaFora, avisos: banco.visual.avisos, sigilo: banco.visual.sigilo }); }, [banco.visual.ilha, banco.visual.ilhaFora, banco.visual.avisos, banco.visual.sigilo]);
   abrirSeguroRef.current = abrirSeguro;
   const temCamada = !!(orbe || seguro || busca || pedirConta || menu || agrupar || rever || pastaAberta || estudio || gaveta || favoritosAberto || addCat || mover || novaCat || organizar);

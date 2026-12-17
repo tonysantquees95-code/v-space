@@ -702,3 +702,7 @@ html[data-cores="pb"] .glifo img { filter: grayscale(1); }
 .ilha-resposta { display: flex; gap: 8px; }
 .ilha-resposta input { flex: 1; min-width: 0; min-height: 44px; border-radius: 22px; padding: 0 14px; background: #ffffff1f; color: #fff; font-size: 16px; }
 .ilha-resposta button:disabled { opacity: .5; }
+
+/* barra de notificações preta: a ilha encaixa logo abaixo, como uma extensão do recorte da câmera */
+html[data-barra-preta="true"]::after { content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--barra-topo, 0px); background: #000; z-index: 40; pointer-events: none; }
+html[data-barra-preta="true"] .ilha, html[data-barra-preta="true"] .ilha.notch { top: var(--barra-topo, 0px); border-radius: 0 0 26px 26px; }

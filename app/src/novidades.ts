@@ -59,6 +59,7 @@ export const NOVIDADES: Novidade[] = [
   { id: 52, data: "2026-12-17", tipo: "correcao", titulo: "Busca e organizador", texto: "O campo de busca subiu para o teclado não cobrir. O organizador não fica mais parado: dá para organizar sem IA na hora." },
   { id: 53, data: "2026-12-17", tipo: "novo", titulo: "Ilha por cima dos outros apps", texto: "Com música, corrida, entrega ou mensagem nova, a ilha aparece também fora da tela inicial. Libere “Aparecer sobre outros apps” na tela de permissões." },
   { id: 54, data: "2026-12-17", tipo: "correcao", titulo: "Barra lateral completa ao voltar", texto: "Ao voltar para o início, a barra não aparece mais com só alguns ícones por uns segundos." },
+  { id: 55, data: "2026-12-17", tipo: "novo", titulo: "Barra de notificações preta", texto: "A barra de cima fica preta e a ilha encaixa nela, como no recorte da câmera. Dá para desligar em Estúdio › Visual › Ilha." },
 ];
 
 export const ROTULO: Record<TipoNovidade, string> = { novo: "Novo", melhoria: "Melhorou", correcao: "Corrigido" };
