@@ -58,8 +58,12 @@ const ARRASTO = 36;
 export function Ilha({ visual, musicaLigada, aoAbrirApp }: { visual: Visual; musicaLigada: boolean; aoAbrirApp: (pacote: string) => void }) {
   const agora = useAgora(5000);
   const [liberada, setLiberada] = useState(true);
-  const [avisos, setAvisos] = useState<AvisoDoAparelho[]>([]);
-  const [musica, setMusica] = useState<Musica>({ tem: false });
+  const [avisosTodos, setAvisosTodos] = useState<AvisoDoAparelho[]>([]);
+  const [musicaBruta, setMusica] = useState<Musica>({ tem: false });
+  // o que a pessoa jogou para o lado: some da ilha até aparecer algo novo
+  const [ocultos, setOcultos] = useState<string[]>([]);
+  const [musicaFora, setMusicaFora] = useState<{ sig: string; tocando: boolean } | null>(null);
+  const x0 = useRef(0);
   const [aberta, setAberta] = useState(false);
   const [passando, setPassando] = useState<string | null>(null);
   const [respondendo, setRespondendo] = useState<string | null>(null);
@@ -71,16 +75,16 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp }: { visual: Visual; mus
   const ler = useCallback(() => {
     void motor.musicaPermitida().then((p) => {
       setLiberada(p);
-      if (!p) { setAvisos([]); setMusica({ tem: false }); return; }
+      if (!p) { setAvisosTodos([]); setMusica({ tem: false }); return; }
       if (visual.avisos) void motor.avisos().then((l) => {
         const lista = l.filter((a) => tipoNaIlha(a));
         const marca = (a: AvisoDoAparelho) => `${a.id}|${a.titulo}|${a.texto}`;
         const recados = lista.filter((a) => tipoNaIlha(a) === "aviso");
         const novo = vistos.current && recados.find((a) => !vistos.current!.has(marca(a)));
         vistos.current = new Set(recados.map(marca));
-        setAvisos(lista.slice(0, 20));
+        setAvisosTodos(lista.slice(0, 20));
         if (novo) setPassando(novo.id);
-      }); else setAvisos([]);
+      }); else setAvisosTodos([]);
       if (musicaLigada) void motor.musica().then(setMusica); else setMusica({ tem: false });
     });
   }, [visual.avisos, musicaLigada]);
@@ -97,6 +101,13 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp }: { visual: Visual; mus
   }, [passando]);
   useEffect(() => { if (!aberta) { setRespondendo(null); setRascunho(""); setRetorno(""); } }, [aberta]);
 
+  const sigMusica = musicaBruta.tem ? `${musicaBruta.titulo}|${musicaBruta.artista}|${musicaBruta.app}` : "";
+  // jogada para o lado tocando, só volta com outra faixa; jogada pausada, volta também quando voltar a tocar
+  const musicaOculta = !!musicaFora && musicaFora.sig === sigMusica && (musicaFora.tocando || !musicaBruta.tocando);
+  const musica: Musica = musicaOculta ? { tem: false } : musicaBruta;
+  const avisos = avisosTodos.filter((a) => !ocultos.includes(a.id));
+  useEffect(() => { if (musicaFora && (musicaFora.sig !== sigMusica || (!musicaFora.tocando && musicaBruta.tocando))) setMusicaFora(null); }, [sigMusica, musicaBruta.tocando, musicaFora]);
+  useEffect(() => { setOcultos((o) => o.filter((id) => avisosTodos.some((a) => a.id === id))); }, [avisosTodos]);
   const recado = avisos.find((a) => a.id === passando);
   const andamento = avisos.find((a) => tipoNaIlha(a) === "andamento");
   const recados = avisos.filter((a) => tipoNaIlha(a) === "aviso");
@@ -107,7 +118,7 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp }: { visual: Visual; mus
   const oculto = (a: AvisoDoAparelho) => visual.sigilo ? "Conteúdo oculto" : a.texto;
   const texto = principal ? (visual.sigilo ? `${principal.app}: nova notificação` : `${principal.titulo || principal.app}${principal.texto ? ` · ${principal.texto}` : ""}`) : musica.tem ? musica.titulo || "Tocando" : "";
 
-  const tirar = (id: string) => { setAvisos((l) => l.filter((a) => a.id !== id)); if (respondendo === id) setRespondendo(null); };
+  const tirar = (id: string) => { setAvisosTodos((l) => l.filter((a) => a.id !== id)); if (respondendo === id) setRespondendo(null); };
   const dispensar = (id: string) => { tirar(id); void motor.dispensarAviso(id); };
   const lido = (a: AvisoDoAparelho) => { void motor.marcarLido(a.id).then((ok) => { if (ok) tirar(a.id); else setRetorno("Não consegui marcar como lido. Abra o app."); }); };
   const abrir = (a: AvisoDoAparelho) => { setAberta(false); void motor.abrirAviso(a.id).then((ok) => { if (!ok) aoAbrirApp(a.pacote); }); };
@@ -123,11 +134,24 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp }: { visual: Visual; mus
       else setRetorno("Não consegui enviar. Abra o app.");
     });
   };
+  const jogarFora = (a?: AvisoDoAparelho) => {
+    if (a) { if (tipoNaIlha(a) === "aviso") dispensar(a.id); else setOcultos((o) => [...o, a.id]); setPassando(null); }
+    else if (musicaBruta.tem) setMusicaFora({ sig: sigMusica, tocando: !!musicaBruta.tocando });
+  };
   // arrastar para baixo: abre a ilha e, se for um recado, já abre a resposta
   const puxar = (a?: AvisoDoAparelho) => ({
-    onTouchStart: (e: React.TouchEvent) => { const rolada = (e.currentTarget.closest(".ilha-corpo")?.scrollTop ?? 0) > 0; y0.current = rolada ? null : e.touches[0]!.clientY; arrastou.current = false; },
+    onTouchStart: (e: React.TouchEvent) => { x0.current = e.touches[0]!.clientX; const rolada = (e.currentTarget.closest(".ilha-corpo")?.scrollTop ?? 0) > 0; y0.current = rolada ? null : e.touches[0]!.clientY; arrastou.current = false; },
     onTouchEnd: (e: React.TouchEvent) => {
       const y = y0.current; y0.current = null;
+      const dx = e.changedTouches[0]!.clientX - x0.current;
+      if (y !== null && dx > ARRASTO * 1.8 && dx > 1.5 * Math.abs(e.changedTouches[0]!.clientY - y)) {
+        // arrastar para a direita: tira da ilha (música, corrida, recado), e ela volta ao normal
+        arrastou.current = true; e.stopPropagation();
+        const el = (e.currentTarget as HTMLElement).closest<HTMLElement>(".ilha-cartao, .ilha-musica, .ilha");
+        if (el) { el.style.transition = "transform .18s ease-in, opacity .18s"; el.style.transform = "translateX(110%)"; el.style.opacity = "0"; }
+        window.setTimeout(() => { if (el) { el.style.transition = "none"; el.style.transform = ""; el.style.opacity = ""; } jogarFora(a); }, 180);
+        return;
+      }
       if (y === null || e.changedTouches[0]!.clientY - y < ARRASTO) return;
       arrastou.current = true; e.stopPropagation();
       if (a && tipoNaIlha(a) === "aviso") responder(a); else setAberta(true);
@@ -162,7 +186,7 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp }: { visual: Visual; mus
         {aberta && (
           <div className="ilha-corpo">
             {musica.tem && (
-              <div className="ilha-item ilha-musica">
+              <div className="ilha-item ilha-musica" {...puxar()}>
                 <span className="ilha-txt"><b>{musica.titulo || "Sem título"}</b><small>{[musica.artista, musica.app].filter(Boolean).join(" · ")}</small></span>
                 {controles(20)}
               </div>

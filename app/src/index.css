@@ -730,3 +730,5 @@ html[data-barra-preta="true"] .ilha, html[data-barra-preta="true"] .ilha.notch {
 @keyframes g-vesgo-d { 15%, 75% { translate: -4px 1px; } }
 @keyframes g-pulo { 20% { translate: 0 -5px; } 40% { translate: 0 0; } 55% { translate: 0 -2px; } 70% { translate: 0 0; } }
 @keyframes g-pisca3 { 10%, 30%, 50% { scale: 1 .1; } 20%, 40%, 60%, 100% { scale: 1 1; } }
+
+.ilha-corpo .ilha-cartao, .ilha-corpo .ilha-musica { touch-action: pan-y; }

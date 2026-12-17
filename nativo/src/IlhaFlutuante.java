@@ -58,6 +58,10 @@ final class IlhaFlutuante {
     private String recado = null;
     private long recadoAte = 0;
     private boolean comBotoes = false, respondendo = false;
+    private final Set<String> ocultos = new HashSet<>();
+    private String musicaFora = null; // assinatura da faixa jogada para o lado
+    private boolean musicaForaTocando = false;
+    private String chaveAtual = null; // notificação que está desenhada agora
 
     IlhaFlutuante(Context c) {
         this.c = c;
@@ -97,12 +101,23 @@ final class IlhaFlutuante {
         return fixo || t.matches("(?s).*(a caminho|chegando|chegou|chega |saiu para|entrega|motorista|entregador|preparando|corrida|viagem| min).*");
     }
 
+    private Set<String> chavesAtivas() {
+        Set<String> k = new HashSet<>();
+        for (StatusBarNotification s : MusicaListener.ativas()) k.add(s.getKey());
+        return k;
+    }
+
+    private static String assinaturaDe(MediaController mc) {
+        MediaMetadata m = mc.getMetadata();
+        return m == null ? "" : m.getText(MediaMetadata.METADATA_KEY_TITLE) + "|" + m.getText(MediaMetadata.METADATA_KEY_ARTIST);
+    }
+
     private MediaController tocando() {
         try {
             MediaSessionManager m = (MediaSessionManager) c.getSystemService(Context.MEDIA_SESSION_SERVICE);
             for (MediaController mc : m.getActiveSessions(new ComponentName(c, MusicaListener.class))) {
                 PlaybackState p = mc.getPlaybackState();
-                if (p != null && p.getState() == PlaybackState.STATE_PLAYING) return mc;
+                if (p != null && p.getState() == PlaybackState.STATE_PLAYING && !(musicaFora != null && musicaFora.equals(assinaturaDe(mc)) && musicaForaTocando)) return mc;
             }
         } catch (Throwable ignora) { }
         return null;
@@ -113,7 +128,9 @@ final class IlhaFlutuante {
         boolean avisos = p.getBoolean("avisos", true);
         StatusBarNotification andamento = null, novo = null;
         Set<String> agora = new HashSet<>();
+        ocultos.retainAll(chavesAtivas());
         if (avisos) for (StatusBarNotification s : MusicaListener.ativas()) {
+            if (ocultos.contains(s.getKey())) continue;
             if (eRecado(s)) {
                 String m = marca(s);
                 agora.add(m);
@@ -215,6 +232,7 @@ final class IlhaFlutuante {
         if (sigilo || n.visibility == Notification.VISIBILITY_SECRET) { t = app; x = "Nova notificação"; }
         String titulo = t == null || t.length() == 0 ? app : t.toString();
         String resto = x == null ? "" : x.toString();
+        chaveAtual = s.getKey();
         String assinatura = "a|" + s.getKey() + "|" + titulo + "|" + resto + "|" + comBotoes;
         if (assinatura.equals(desenhado)) return;
 
@@ -301,6 +319,18 @@ final class IlhaFlutuante {
         } catch (Exception e) { return false; }
     }
 
+    /** Arrastou para a direita: o que estava na ilha sai e ela volta ao normal. */
+    private void jogarParaOLado() {
+        View v = ilha;
+        if (v == null) return;
+        if (recado != null) { ocultos.add(recado); MusicaListener.dispensar(recado); recado = null; comBotoes = false; }
+        else if (desenhado.startsWith("m|")) { MediaController mc = tocando(); if (mc != null) { musicaFora = assinaturaDe(mc); musicaForaTocando = true; } }
+        else if (chaveAtual != null) ocultos.add(chaveAtual);
+        ilha = null; desenhado = ""; respondendo = false;
+        v.animate().translationX(v.getWidth() + dp(40)).alpha(0f).setDuration(200)
+            .withEndAction(() -> { try { janelas.removeView(v); } catch (Exception ignora) { } }).start();
+    }
+
     private void fechar() { recado = null; comBotoes = false; respondendo = false; tirarAnimado(); }
 
     private void mostrar(View conteudo, String assinatura, Runnable aoTocar) {
@@ -310,12 +340,16 @@ final class IlhaFlutuante {
             private float y0;
             private boolean puxou;
             /** Arrastar para baixo num recado abre os botões; o toque simples segue para quem estiver embaixo do dedo. */
+            private float x0;
             @Override public boolean onInterceptTouchEvent(MotionEvent e) {
-                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { y0 = e.getRawY(); puxou = false; }
-                return e.getActionMasked() == MotionEvent.ACTION_MOVE && e.getRawY() - y0 > dp(24) && recado != null && !comBotoes;
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { y0 = e.getRawY(); x0 = e.getRawX(); puxou = false; }
+                if (e.getActionMasked() != MotionEvent.ACTION_MOVE) return false;
+                boolean lado = e.getRawX() - x0 > dp(24) && e.getRawX() - x0 > 1.5f * Math.abs(e.getRawY() - y0);
+                return lado || (e.getRawY() - y0 > dp(24) && recado != null && !comBotoes);
             }
             @Override public boolean onTouchEvent(MotionEvent e) {
-                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { y0 = e.getRawY(); puxou = false; return true; }
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { y0 = e.getRawY(); x0 = e.getRawX(); puxou = false; return true; }
+                if (e.getActionMasked() == MotionEvent.ACTION_UP && e.getRawX() - x0 > dp(70) && e.getRawX() - x0 > 1.5f * Math.abs(e.getRawY() - y0)) { jogarParaOLado(); return true; }
                 if (e.getActionMasked() == MotionEvent.ACTION_MOVE && !puxou && e.getRawY() - y0 > dp(24) && recado != null && !comBotoes) {
                     puxou = true; comBotoes = true;
                     relogio.removeCallbacks(ciclo); relogio.post(ciclo);

@@ -61,6 +61,8 @@ export const NOVIDADES: Novidade[] = [
   { id: 54, data: "2026-12-17", tipo: "correcao", titulo: "Barra lateral completa ao voltar", texto: "Ao voltar para o início, a barra não aparece mais com só alguns ícones por uns segundos." },
   { id: 55, data: "2026-12-17", tipo: "novo", titulo: "Barra de notificações preta", texto: "A barra de cima fica preta e a ilha encaixa nela, como no recorte da câmera. Dá para desligar em Estúdio › Visual › Ilha." },
   { id: 56, data: "2026-12-17", tipo: "melhoria", titulo: "Olhinhos mais vivos", texto: "Com a ilha parada, os olhinhos piscam, olham para os lados, ficam sonolentos, se assustam e fazem outras gracinhas, sempre ao acaso. Fora do V-Space, a ilha desce da barra de notificações quando chega algo e volta a sumir." },
+  { id: 57, data: "2026-12-17", tipo: "novo", titulo: "Jogue o player para o lado", texto: "Arraste a ilha para a direita para tirar o player, a corrida ou um aviso. A ilha volta ao normal e o player só reaparece com outra música." },
+  { id: 58, data: "2026-12-17", tipo: "correcao", titulo: "Ícone de configurações", texto: "O ícone de configurações agora é uma engrenagem de verdade, não parece mais um sol." },
 ];
 
 export const ROTULO: Record<TipoNovidade, string> = { novo: "Novo", melhoria: "Melhorou", correcao: "Corrigido" };
