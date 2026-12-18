@@ -212,7 +212,7 @@ export default function App() {
   useEffect(() => { document.documentElement.dataset.barraPreta = String(banco.visual.barraPreta); }, [banco.visual.barraPreta]);
   useEffect(() => { void motor.configurarIlha({ fora: banco.visual.ilha && banco.visual.ilhaFora, avisos: banco.visual.avisos, sigilo: banco.visual.sigilo }); }, [banco.visual.ilha, banco.visual.ilhaFora, banco.visual.avisos, banco.visual.sigilo]);
   abrirSeguroRef.current = abrirSeguro;
-  const temCamada = !!(orbe || seguro || busca || pedirConta || menu || agrupar || rever || pastaAberta || estudio || gaveta || favoritosAberto || addCat || mover || novaCat || organizar);
+  const temCamada = !!(orbe || seguro || busca || pedirConta || menu || menuVazio || criarPastaAberto || nova || agrupar || rever || pastaAberta || estudio || gaveta || favoritosAberto || addCat || mover || novaCat || organizar);
   temCamadaRef.current = temCamada;
   useEffect(() => { ocultarExternos(temCamada); }, [temCamada]);
   // widget real que saiu do banco (remover, restaurar, importar): devolve o número ao Android

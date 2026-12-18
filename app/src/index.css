@@ -742,7 +742,8 @@ html[data-barra-preta="true"] .ilha, html[data-barra-preta="true"] .ilha.notch {
 .externo-letra { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 12px; background: color-mix(in srgb, var(--color-neon) 30%, #0b1020); font-weight: 700; }
 .externo-de-novo { align-self: flex-start; margin-top: 6px; pointer-events: auto; }
 @keyframes externo-pisca { 50% { opacity: .6; } }
-@media (prefers-reduced-motion: reduce) { .externo-cartao[data-carregando="true"] { animation: none; } }
+.externo[data-aguardando="true"] { animation: externo-pisca 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .externo-cartao[data-carregando="true"], .externo[data-aguardando="true"] { animation: none; } }
 
 /* Editar widget: painel baixo, o widget fica à vista e o resto da tela não some */
 .widget-acoes .acoes-redondas { grid-template-columns: repeat(5, 1fr); margin: 2px 0 0; }

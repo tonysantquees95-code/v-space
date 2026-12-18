@@ -7,12 +7,16 @@ import type { Widget } from "../dados.ts";
  * (um retângulo) e, a cada quadro, conta ao Android onde ele está e qual parte está visível (cortada pela rolagem).
  * Janelas abertas e a edição escondem o widget real e deixam só a reserva.
  */
-const registro = new Map<number, HTMLElement>();
+/** Um mesmo widget pode estar na home E na miniatura do Estúdio: guarda todos os retângulos e usa o maior (a home). */
+const registro = new Map<number, Set<HTMLElement>>();
 let oculto = false;
 let laco = 0;
 let ultimo = "";
 let fimEventos: (() => void) | null = null;
 let releitura = 0;
+let sujo = true;
+let ultimoQuadro = 0;
+const marcarSujo = () => { sujo = true; };
 
 export function ocultarExternos(valor: boolean) { oculto = valor; }
 
@@ -34,12 +38,15 @@ function visivel(el: HTMLElement): DOMRect | null {
   return x2 - x1 >= 2 && y2 - y1 >= 2 ? new DOMRect(x1, y1, x2 - x1, y2 - y1) : null;
 }
 
-function quadro() {
+function quadro(agora = 0) {
   laco = requestAnimationFrame(quadro);
+  if (!sujo && agora - ultimoQuadro < 500) return;
+  sujo = false; ultimoQuadro = agora;
   const itens: ItemExterno[] = [];
   if (!oculto && !document.hidden) {
-    for (const [id, el] of registro) {
-      if (!el.isConnected) continue;
+    for (const [id, els] of registro) {
+      const el = [...els].filter((e) => e.isConnected).sort((a, b) => { const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return rb.width * rb.height - ra.width * ra.height; })[0];
+      if (!el) continue;
       const art = el.closest("article");
       // arrastando: o widget real sai e fica a reserva; só selecionado, ele continua visível (o toque atravessa para as alças)
       if (art && art.getAttribute("data-movendo") === "true") continue;
@@ -61,16 +68,22 @@ function ligar() {
   ultimo = "";
   laco = requestAnimationFrame(quadro);
   // o Android só diz que não conseguiu desenhar depois de um tempo: pergunta de novo a cada 2 s
-  releitura = window.setInterval(() => { ultimo = ""; }, 2000);
+  releitura = window.setInterval(() => { ultimo = ""; sujo = true; }, 2000);
+  window.addEventListener("scroll", marcarSujo, true);
+  window.addEventListener("resize", marcarSujo);
+  window.addEventListener("pointermove", marcarSujo, true);
   fimEventos = motor.aoEventoExterno({
     longo: (id) => window.dispatchEvent(new CustomEvent("vspace-widget-longo", { detail: id })),
-    rolar: (dy) => { const el = [...registro.values()].find((e) => e.isConnected); const r = rolador(el ?? null); if (r) r.scrollTop += dy; },
+    rolar: (dy) => { const el = [...registro.values()].flatMap((v) => [...v]).find((e) => e.isConnected); const r = rolador(el ?? null); if (r) r.scrollTop += dy; },
   });
 }
 function desligar() {
   if (!laco || registro.size) return;
   cancelAnimationFrame(laco); laco = 0;
   clearInterval(releitura);
+  window.removeEventListener("scroll", marcarSujo, true);
+  window.removeEventListener("resize", marcarSujo);
+  window.removeEventListener("pointermove", marcarSujo, true);
   fimEventos?.(); fimEventos = null;
   ultimo = "[]";
   void motor.mostrarExternos([]);
@@ -100,11 +113,12 @@ export function ExternoCorpo({ w }: { w: Widget }) {
   useEffect(() => {
     const el = ref.current;
     if (!el || id < 0) return;
-    registro.set(id, el); ligar();
-    return () => { if (registro.get(id) === el) registro.delete(id); desligar(); };
+    const conjunto = registro.get(id) ?? new Set<HTMLElement>();
+    conjunto.add(el); registro.set(id, conjunto); sujo = true; ligar();
+    return () => { conjunto.delete(el); if (!conjunto.size) registro.delete(id); sujo = true; desligar(); };
   }, [id]);
   return (
-    <div ref={ref} className="externo" data-externo={id}>
+    <div ref={ref} className="externo" data-externo={id} data-aguardando={!pronto && !problema} aria-busy={!pronto}>
       {/* com o widget já desenhado por cima, o texto de espera sai (senão aparece por trás de widgets transparentes, como a busca do Google) */}
       {!pronto && <b className="truncate">{w.titulo ?? "Widget de app"}</b>}
       {!pronto && <span className="widget-leve">{problema || (motor.nome === "android" ? (espera > 6 ? `O app do widget está demorando (${espera} s)…` : "Carregando o widget…") : "Aparece no aparelho (demonstração)")}</span>}

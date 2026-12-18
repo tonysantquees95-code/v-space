@@ -57,6 +57,8 @@ import java.util.Map;
 @CapacitorPlugin(name = "VetorialWidgets")
 public class WidgetsPlugin extends Plugin {
     private static final int HOST_ID = 4242;
+    /** Host único do processo: duas instâncias com o mesmo HOST_ID faziam a atualização ir só para a mais recente. */
+    private static AppWidgetHost hostCompartilhado;
     private AppWidgetHost host;
     private AppWidgetManager gerente;
     private FrameLayout camada;
@@ -68,10 +70,13 @@ public class WidgetsPlugin extends Plugin {
     @Override
     public void load() {
         gerente = AppWidgetManager.getInstance(getContext());
-        host = new AppWidgetHost(getContext().getApplicationContext(), HOST_ID) {
-            @Override
-            protected AppWidgetHostView onCreateView(Context c, int id, AppWidgetProviderInfo info) { return new Vista(c); }
-        };
+        if (hostCompartilhado == null) {
+            hostCompartilhado = new AppWidgetHost(getContext().getApplicationContext(), HOST_ID) {
+                @Override
+                protected AppWidgetHostView onCreateView(Context c, int id, AppWidgetProviderInfo info) { return new Vista(c); }
+            };
+        }
+        host = hostCompartilhado;
     }
 
     @Override
@@ -90,8 +95,8 @@ public class WidgetsPlugin extends Plugin {
 
     private void pararEscuta() {
         if (!ouvindo || host == null) return;
-        escutando--;
-        if (escutando <= 0) try { host.stopListening(); } catch (Exception ignora) { }
+        escutando = Math.max(0, escutando - 1);
+        if (escutando == 0) try { host.stopListening(); } catch (Exception ignora) { }
         ouvindo = false;
     }
 
@@ -357,21 +362,21 @@ public class WidgetsPlugin extends Plugin {
                     v.passante = editando;
                     int lw = Math.round((float) (w * d)), lh = Math.round((float) (h * d));
                     FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) v.getLayoutParams();
-                    if (lp == null || lp.width != lw || lp.height != lh || lp.leftMargin != Math.round((float) (x * d)) || lp.topMargin != Math.round((float) (y * d))) {
-                        lp = new FrameLayout.LayoutParams(lw, lh);
-                        lp.leftMargin = Math.round((float) (x * d));
-                        lp.topMargin = Math.round((float) (y * d));
-                        v.setLayoutParams(lp);
+                    if (lp == null || lp.width != lw || lp.height != lh) {
+                        v.setLayoutParams(new FrameLayout.LayoutParams(lw, lh));
                         try { v.filho.updateAppWidgetSize(null, (int) w, (int) h, (int) w, (int) h); } catch (Throwable ignora) { }
                     }
+                    v.setTranslationX((float) (x * d));
+                    v.setTranslationY((float) (y * d));
                     Rect corte = new Rect(Math.round((float) ((cx - x) * d)), Math.round((float) ((cy - y) * d)), Math.round((float) ((cx - x + cw) * d)), Math.round((float) ((cy - y + ch) * d)));
                     v.setClipBounds(corte);
                     v.setVisibility(View.VISIBLE);
                     String f = v.falha();
-                    // com a foto guardada, a tela de erro do Android (enquanto o app do widget não manda o desenho) fica invisível
-                    boolean comFoto = v.temCapa && !v.desenhado();
-                    v.filho.setAlpha(comFoto ? 0f : 1f);
-                    if (f != null && !comFoto) { v.setVisibility(View.INVISIBLE); estados.put(String.valueOf(id), "Android recusou desenhar: " + f); }
+                    // aguardando desenho não é erro: a tela de erro inicial do Android fica invisível (vale a foto guardada
+                    // ou o aviso da tela web) e o widget aparece assim que o desenho chegar, sem esperar o próximo ciclo
+                    boolean aguardando = !v.desenhado();
+                    v.filho.setAlpha(aguardando ? 0f : 1f);
+                    if (f != null && !aguardando) { v.setVisibility(View.INVISIBLE); estados.put(String.valueOf(id), "Android recusou desenhar: " + f); }
                     else estados.put(String.valueOf(id), v.desenhado() || v.temCapa ? "ok" : "aguardando");
                 }
                 for (Map.Entry<Integer, Envoltorio> e : vistas.entrySet()) if (!presentes.contains(e.getKey())) e.getValue().setVisibility(View.GONE);
@@ -430,6 +435,7 @@ public class WidgetsPlugin extends Plugin {
         @Override public void updateAppWidget(RemoteViews rv) {
             ultimo = rv;
             falha = null;
+            pedidos = 0;
             super.updateAppWidget(rv);
             if (rv != null && aoDesenhar != null) post(aoDesenhar);
         }
@@ -609,6 +615,7 @@ public class WidgetsPlugin extends Plugin {
 
         void recomecar() {
             tentativas = 0;
+            if (filho instanceof Vista) ((Vista) filho).pedidos = 0;
             removeCallbacks(vigia);
             if (!desenhado()) post(vigia);
         }
