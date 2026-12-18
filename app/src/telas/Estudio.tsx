@@ -1,6 +1,6 @@
-import { FACES, NOMES_CENAS, RELOGIOS, type Visual } from "../visual.ts";
+import { CORES_RELOGIO, FACES, FONTES_RELOGIO, NOMES_CENAS, RELOGIOS, type Visual, ehCor, visualPadrao } from "../visual.ts";
 import { imagemDaCena } from "../paisagens.js";
-import { classe } from "./Relogio";
+import { RelogioAmostra } from "./Relogio";
 import { ORBE_NOMES } from "./Orbe";
 import { ACOES_ORBE, MAX_ORBE, MIN_ORBE, limparOrbe, type Trilho } from "../dados.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -41,6 +41,7 @@ function PreviaEscalada({ w, h, children }: { w: number; h: number; children: No
 }
 import { Aviso, Botao, Cartao, Interruptor, Linha, Passo, Seletor } from "../ui";
 import { Inicio } from "./Inicio";
+import { PreviaExterna } from "./Externos";
 import { apagarCategoria, contagens, criarCategoria, editarCategoria, reordenarCategoria } from "../categorias.ts";
 import { NovaCategoria } from "./Menus";
 import { usosDosApps } from "../busca.ts";
@@ -484,7 +485,7 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
           {(externos ?? []).filter((x) => (appW === "" || appW === x.app) && `${x.nome} ${x.app}`.toLowerCase().includes(buscaW.trim().toLowerCase())).map((x) => (
             <Cartao key={x.provider} className="galeria-item">
               <div className="galeria-caixa" role="img" aria-label={`Prévia de ${x.nome}, tamanho ${x.w} por ${x.h}`}>
-                <PreviaEscalada w={x.w} h={x.h}>{x.previa ? <img src={`data:image/png;base64,${x.previa}`} alt="" draggable={false} className="externo-previa" /> : <div className="externo"><b className="truncate">{x.nome}</b></div>}</PreviaEscalada>
+                <PreviaEscalada w={x.w} h={x.h}><PreviaExterna info={x} /></PreviaEscalada>
               </div>
               <div className="galeria-info"><span className="min-w-0"><b className="block truncate">{x.nome}</b><span className="block truncate text-xs text-suave">{x.app}</span></span><span className="galeria-tam">{x.w}×{x.h}</span></div>
               <div className="mt-2"><Botao variante="primario" disabled={cheio || criandoExterno !== ""} aria-label={`Adicionar ${x.app}: ${x.nome}`} onClick={() => void incluirExterno(x)}><Icone nome="mais" tam={16} />{criandoExterno === x.provider ? "Adicionando…" : "Adicionar"}</Botao></div>
@@ -555,12 +556,39 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
         </Cartao>
       );
       case "visual/relogio": return (
+        <div className="space-y-4">
         <Cartao titulo="Relógio">
           <Linha titulo="Mostrar o relógio"><Interruptor rotulo="Mostrar o relógio" ligado={banco.relogio} aoMudar={(v) => aoMudar((b) => ({ ...b, relogio: v }))} /></Linha>
           <div className="visual-cartas">
-            {RELOGIOS.map((r) => <button key={r} type="button" className="visual-carta" aria-pressed={banco.visual.relogio === r} onClick={() => aoMudar((b) => ({ ...b, relogio: true, visual: { ...b.visual, relogio: r } }))}><span aria-hidden className={`hora-num ${classe(r)}`}>{r === "Analógico" ? "🕘" : "12:34"}</span>{r}</button>)}
+            {RELOGIOS.map((r) => <button key={r} type="button" className="visual-carta" aria-pressed={banco.visual.relogio === r} onClick={() => aoMudar((b) => ({ ...b, relogio: true, visual: { ...b.visual, relogio: r } }))}><RelogioAmostra estilo={r} v={banco.visual} /><span className="visual-carta-nome">{r}</span></button>)}
           </div>
         </Cartao>
+        <Cartao titulo="Fonte">
+          <div className="visual-cartas">
+            {FONTES_RELOGIO.map((f) => <button key={f} type="button" className="visual-carta" aria-pressed={banco.visual.relogioFonte === f} onClick={() => mudarVisual({ relogioFonte: f })}><RelogioAmostra estilo="Fino" v={{ ...banco.visual, relogioFonte: f }} /><span className="visual-carta-nome">{f}</span></button>)}
+          </div>
+        </Cartao>
+        <Cartao titulo="Cor do relógio">
+          <div className="cores-relogio" role="group" aria-label="Cor do relógio">
+            {CORES_RELOGIO.map(([c, nome]) => <button key={nome} type="button" className="cor-bolinha" aria-label={nome} title={nome} aria-pressed={banco.visual.relogioCor === c} style={{ background: c || "linear-gradient(135deg, #fff 50%, #ffffffb0 50%)" }} onClick={() => mudarVisual({ relogioCor: c })} />)}
+            <label className="cor-bolinha cor-livre" aria-label="Escolher outra cor" title="Outra cor" aria-pressed={ehCor(banco.visual.relogioCor) && !CORES_RELOGIO.some(([c]) => c === banco.visual.relogioCor)}><input type="color" value={ehCor(banco.visual.relogioCor) ? banco.visual.relogioCor : "#ffffff"} onChange={(e) => mudarVisual({ relogioCor: e.target.value })} /><span aria-hidden>+</span></label>
+          </div>
+        </Cartao>
+        <Cartao titulo="Cor de destaque" >
+          <p className="text-sm text-suave">Usada nos minutos de alguns estilos, no ponteiro dos segundos e nos anéis.</p>
+          <div className="cores-relogio" role="group" aria-label="Cor de destaque do relógio">
+            {CORES_RELOGIO.map(([c, nome]) => <button key={nome} type="button" className="cor-bolinha" aria-label={nome === "Padrão" ? "Cor do tema" : nome} title={nome === "Padrão" ? "Cor do tema" : nome} aria-pressed={banco.visual.relogioDestaque === c} style={{ background: c || "var(--color-neon)" }} onClick={() => mudarVisual({ relogioDestaque: c })} />)}
+            <label className="cor-bolinha cor-livre" aria-label="Escolher outra cor de destaque" title="Outra cor" aria-pressed={ehCor(banco.visual.relogioDestaque) && !CORES_RELOGIO.some(([c]) => c === banco.visual.relogioDestaque)}><input type="color" value={ehCor(banco.visual.relogioDestaque) ? banco.visual.relogioDestaque : "#5ee7ff"} onChange={(e) => mudarVisual({ relogioDestaque: e.target.value })} /><span aria-hidden>+</span></label>
+          </div>
+        </Cartao>
+        <Cartao titulo="Detalhes">
+          <Linha titulo="Mostrar os segundos"><Interruptor rotulo="Mostrar os segundos" ligado={banco.visual.relogioSeg} aoMudar={(relogioSeg) => mudarVisual({ relogioSeg })} /></Linha>
+          <Linha titulo="Formato de 24 horas" texto="Desligado mostra 12 horas com AM e PM."><Interruptor rotulo="Formato de 24 horas" ligado={banco.visual.relogio24} aoMudar={(relogio24) => mudarVisual({ relogio24 })} /></Linha>
+          <Linha titulo="Mostrar a data"><Interruptor rotulo="Mostrar a data" ligado={banco.visual.relogioData} aoMudar={(relogioData) => mudarVisual({ relogioData })} /></Linha>
+          <label className="widget-campo">Tamanho {banco.visual.relogioTam}%<input type="range" aria-label="Tamanho do relógio" min={70} max={130} step={5} value={banco.visual.relogioTam} onChange={(e) => mudarVisual({ relogioTam: Number(e.target.value) })} /></label>
+          <div className="mt-3"><Botao onClick={() => { const p = visualPadrao(); mudarVisual({ relogioFonte: p.relogioFonte, relogioCor: p.relogioCor, relogioDestaque: p.relogioDestaque, relogioSeg: p.relogioSeg, relogio24: p.relogio24, relogioData: p.relogioData, relogioTam: p.relogioTam }); }}>Restaurar o padrão do relógio</Botao></div>
+        </Cartao>
+        </div>
       );
       case "visual/ilha": return (
         <div className="space-y-4">

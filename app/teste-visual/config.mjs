@@ -117,6 +117,8 @@ export default {
     ["busca-contatos", "completo", async (p) => { await abrirGaveta(p); await p.getByRole("button", { name: "Pesquisar", exact: true }).click(); await p.getByRole("textbox", { name: "Pesquise qualquer coisa" }).fill("mar"); await p.getByRole("button", { name: "Procurar também nos contatos" }).click(); await p.getByText("Maria Souza").waitFor(); }],
     ["gaveta-pela-busca", "completo", async (p) => { const b = p.getByRole("button", { name: "Pesquisar apps" }); if (!(await b.isVisible())) throw new Error("PULAR"); await b.click(); await p.getByRole("dialog", { name: "Pesquisar" }).waitFor(); }],
     ["estudio-visual-inicio", "completo", async (p) => { await abrirEstudio(p); }],
+    ["estudio-relogio", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Relógio"); await p.getByText("Cor de destaque").waitFor(); }],
+    ["estudio-relogio-detalhes", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Relógio"); await p.getByRole("switch", { name: "Mostrar os segundos" }).click(); await p.getByRole("button", { name: "Restaurar o padrão do relógio" }).waitFor(); }],
     ["menu-tela-vazia", "completo", async (p) => { await abrirMenuVazio(p, ".pagina"); await p.getByRole("dialog", { name: "Tela inicial" }).waitFor(); }],
     ["estudio-papel", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Papel de parede"); }],
     ["estudio-papel-pronto", "completo", async (p) => {

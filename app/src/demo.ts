@@ -81,6 +81,8 @@ export const motorDemo: Motor = {
   criarWidgetExterno: async (provider) => ({ id: 100 + (provider.length % 50), w: provider.endsWith("Mes") ? 4 : 2, h: provider.endsWith("Mes") ? 4 : 2 }),
   removerWidgetExterno: async () => undefined,
   mostrarExternos: async () => ({}),
+  previaExterna: async () => undefined,
+  tentarWidgetDeNovo: async () => undefined,
   aoEventoExterno: () => () => undefined,
   agendaPermitida: async () => true,
   pedirAgenda: async () => true,

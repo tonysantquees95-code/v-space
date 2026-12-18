@@ -55,7 +55,7 @@ function CorpoCategorias(props: Props) {
       onTouchStart={(e) => { const c = e.touches[0]!; arrasto.current = (e.target as Element).closest?.(".widgets-area, .widget-acoes, .lado") ? null : { x: c.clientX, y: c.clientY }; }}
       onTouchEnd={(e) => { const s = arrasto.current; arrasto.current = null; if (!s) return; const c = e.changedTouches[0]!; const dx = c.clientX - s.x, dy = c.clientY - s.y; if (Math.abs(dx) > 70 && Math.abs(dy) < 55) trocar(dx < 0 ? 1 : -1); }}>
       <div className="cat-corpo" {...eventosVazio}>
-        {banco.relogio && <HoraGrande estilo={banco.visual.relogio} />}
+        {banco.relogio && <HoraGrande visual={banco.visual} />}
         <div className="cat-rolagem" {...eventosVazio}>
           <div className="cat-baixo" {...eventosVazio}>
             {ativa ? (
@@ -177,7 +177,7 @@ export function Inicio(props: Props) {
       {!v.cena && t.fundo === "foto" && papel && <><div className="papel" aria-hidden style={{ backgroundImage: `url(${papel})`, filter: `blur(${t.desfoque}px) saturate(${t.saturacao}%)` }} /><div className="papel-escuro" aria-hidden style={{ opacity: t.escuro / 100 }} /><div className="papel-tom" aria-hidden style={tomDoPapel(t)} /></>}
       {v.ilha && <Ilha visual={v} musicaLigada={banco.musica} aoAbrirApp={aoAbrirApp} />}
       {banco.modo !== "categorias" && <header className="inicio-topo" data-ilha={v.ilha}>
-        {banco.relogio && banco.modo !== "minimalista" ? <HoraGrande estilo={v.relogio} /> : <div />}
+        {banco.relogio && banco.modo !== "minimalista" ? <HoraGrande visual={v} /> : <div />}
         <button type="button" onClick={aoEstudio} aria-label="Abrir o Estúdio" className="botao-vidro inicio-estudio"><Icone nome="estudio" /></button>
       </header>}
       {banco.modo === "grade" && <FaixaAtalhos banco={banco} widgets={banco.widgets} />}

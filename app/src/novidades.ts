@@ -63,6 +63,9 @@ export const NOVIDADES: Novidade[] = [
   { id: 56, data: "2026-12-17", tipo: "melhoria", titulo: "Olhinhos mais vivos", texto: "Com a ilha parada, os olhinhos piscam, olham para os lados, ficam sonolentos, se assustam e fazem outras gracinhas, sempre ao acaso. Fora do V-Space, a ilha desce da barra de notificações quando chega algo e volta a sumir." },
   { id: 57, data: "2026-12-17", tipo: "novo", titulo: "Jogue o player para o lado", texto: "Arraste a ilha para a direita para tirar o player, a corrida ou um aviso. A ilha volta ao normal e o player só reaparece com outra música." },
   { id: 58, data: "2026-12-17", tipo: "correcao", titulo: "Ícone de configurações", texto: "O ícone de configurações agora é uma engrenagem de verdade, não parece mais um sol." },
+  { id: 59, data: "2026-12-18", tipo: "novo", titulo: "Relógio bem mais personalizável", texto: "Agora são 21 estilos (LED, pontos, cartões, anel, hora por extenso, analógicos com números ou romano e mais), 11 fontes, cor das horas e de destaque à escolha, segundos, 12 ou 24 horas, data e tamanho. Veja em Estúdio › Relógio." },
+  { id: 60, data: "2026-12-18", tipo: "melhoria", titulo: "Widgets de outros apps mais rápidos", texto: "O widget aparece na hora com a última imagem guardada enquanto o app dele manda o desenho novo, o V-Space insiste sozinho se demorar e há um botão Tentar de novo. As prévias da galeria aparecem uma a uma, inclusive as dos widgets novos do Android." },
+  { id: 61, data: "2026-12-18", tipo: "melhoria", titulo: "Editar widget ao segurar", texto: "Ao segurar um widget ele continua à vista, com o resto da tela no lugar. Arraste para mover, use as alças nas bordas para mudar o tamanho e o painel de opções fica pequeno embaixo." },
 ];
 
 export const ROTULO: Record<TipoNovidade, string> = { novo: "Novo", melhoria: "Melhorou", correcao: "Corrigido" };

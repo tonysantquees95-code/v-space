@@ -27,6 +27,8 @@ Uma linha por mudança que valha lembrar (a mais nova em cima). O Painel Dev tam
 | Data | O que mudou | Onde |
 | --- | --- | --- |
 | 2026-12-17 | Olhinhos com gracinhas sorteadas; ilha flutuante desce da barra e volta | `telas/Ilha.tsx`, `index.css`, `IlhaFlutuante.java` |
+| 2026-12-18 | Widgets de outros apps: foto guardada de cada um (`filesDir/widgets-cache`), vigia que insiste até desenhar, prévias pedidas uma a uma, edição com o widget à vista | `nativo/src/WidgetsPlugin.java`, `telas/Externos.tsx`, `telas/Widgets.tsx` |
+| 2026-12-18 | Relógio com 21 estilos, 11 fontes (arquivos em `node_modules/@fontsource*`, declaradas em `src/fontes.css`), cores, segundos, 12/24 h, data e tamanho | `telas/Relogio.tsx`, `visual.ts`, `telas/Estudio.tsx` |
 | 2026-12-17 | Arrastar a ilha para a direita dispensa player/corrida/aviso; ícone de engrenagem refeito | `telas/Ilha.tsx`, `icones.tsx` |
 | 2026-12-17 | Barra de notificações preta com a ilha encaixada (opção em Visual › Ilha) | `app/src/index.css`, `visual.ts` |
 | 2026-12-17 | Ilha por cima dos outros apps (permissão de sobreposição); lista de apps guardada para abrir completo | `nativo/src/IlhaFlutuante.java`, `app/src/appsGuardados.ts` |

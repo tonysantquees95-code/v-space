@@ -1,0 +1,11 @@
+/* Fontes do relógio: só o alfabeto latino de cada uma, guardadas dentro do app (funcionam sem internet). */
+@font-face { font-family: "VS Orbitron"; font-style: normal; font-display: swap; font-weight: 400 900; src: url("../node_modules/@fontsource-variable/orbitron/files/orbitron-latin-wght-normal.woff2") format("woff2-variations"); }
+@font-face { font-family: "VS Oswald"; font-style: normal; font-display: swap; font-weight: 200 700; src: url("../node_modules/@fontsource-variable/oswald/files/oswald-latin-wght-normal.woff2") format("woff2-variations"); }
+@font-face { font-family: "VS Playfair"; font-style: normal; font-display: swap; font-weight: 400 900; src: url("../node_modules/@fontsource-variable/playfair-display/files/playfair-display-latin-wght-normal.woff2") format("woff2-variations"); }
+@font-face { font-family: "VS Space Grotesk"; font-style: normal; font-display: swap; font-weight: 300 700; src: url("../node_modules/@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2") format("woff2-variations"); }
+@font-face { font-family: "VS Fredoka"; font-style: normal; font-display: swap; font-weight: 300 700; src: url("../node_modules/@fontsource-variable/fredoka/files/fredoka-latin-wght-normal.woff2") format("woff2-variations"); }
+@font-face { font-family: "VS Bebas"; font-style: normal; font-display: swap; font-weight: 400; src: url("../node_modules/@fontsource/bebas-neue/files/bebas-neue-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "VS Share Tech Mono"; font-style: normal; font-display: swap; font-weight: 400; src: url("../node_modules/@fontsource/share-tech-mono/files/share-tech-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "VS Righteous"; font-style: normal; font-display: swap; font-weight: 400; src: url("../node_modules/@fontsource/righteous/files/righteous-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "VS Pacifico"; font-style: normal; font-display: swap; font-weight: 400; src: url("../node_modules/@fontsource/pacifico/files/pacifico-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "VS Audiowide"; font-style: normal; font-display: swap; font-weight: 400; src: url("../node_modules/@fontsource/audiowide/files/audiowide-latin-400-normal.woff2") format("woff2"); }

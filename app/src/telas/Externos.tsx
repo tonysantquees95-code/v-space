@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { motor, type ItemExterno } from "../motor";
+import { motor, type ExternoInfo, type ItemExterno } from "../motor";
 import type { Widget } from "../dados.ts";
 
 /**
@@ -41,11 +41,13 @@ function quadro() {
     for (const [id, el] of registro) {
       if (!el.isConnected) continue;
       const art = el.closest("article");
-      if (art && (art.getAttribute("data-selecionado") === "true" || art.getAttribute("data-movendo") === "true")) continue;
+      // arrastando: o widget real sai e fica a reserva; só selecionado, ele continua visível (o toque atravessa para as alças)
+      if (art && art.getAttribute("data-movendo") === "true") continue;
+      const ed = art?.getAttribute("data-selecionado") === "true";
       const r = el.getBoundingClientRect(), v = visivel(el);
       if (!v) continue;
       const f = (n: number) => Math.round(n * 10) / 10;
-      itens.push({ id, x: f(r.left), y: f(r.top), w: f(r.width), h: f(r.height), cx: f(v.left), cy: f(v.top), cw: f(v.width), ch: f(v.height) });
+      itens.push({ id, x: f(r.left), y: f(r.top), w: f(r.width), h: f(r.height), cx: f(v.left), cy: f(v.top), cw: f(v.width), ch: f(v.height), ...(ed ? { ed: true } : {}) });
     }
   }
   const chave = JSON.stringify(itens);
@@ -79,6 +81,13 @@ export function ExternoCorpo({ w }: { w: Widget }) {
   const id = w.appId ?? -1;
   const [problema, setProblema] = useState("");
   const [pronto, setPronto] = useState(false);
+  const [espera, setEspera] = useState(0);
+  // conta a espera: passando de 6 s, aparece "Tentar de novo"
+  useEffect(() => {
+    if (pronto) { setEspera(0); return; }
+    const t = window.setInterval(() => setEspera((s) => s + 1), 1000);
+    return () => window.clearInterval(t);
+  }, [pronto]);
   useEffect(() => {
     const f = (e: Event) => {
       const m = (e as CustomEvent<Record<string, string>>).detail ?? {}; const t = m[String(id)] ?? m["*"] ?? "";
@@ -98,7 +107,46 @@ export function ExternoCorpo({ w }: { w: Widget }) {
     <div ref={ref} className="externo" data-externo={id}>
       {/* com o widget já desenhado por cima, o texto de espera sai (senão aparece por trás de widgets transparentes, como a busca do Google) */}
       {!pronto && <b className="truncate">{w.titulo ?? "Widget de app"}</b>}
-      {!pronto && <span className="widget-leve">{problema || (motor.nome === "android" ? "Carregando o widget…" : "Aparece no aparelho (demonstração)")}</span>}
+      {!pronto && <span className="widget-leve">{problema || (motor.nome === "android" ? (espera > 6 ? `O app do widget está demorando (${espera} s)…` : "Carregando o widget…") : "Aparece no aparelho (demonstração)")}</span>}
+      {!pronto && motor.nome === "android" && espera > 6 && <button type="button" className="busca-chip externo-de-novo" onClick={() => { setEspera(0); void motor.tentarWidgetDeNovo(id); }}>Tentar de novo</button>}
+    </div>
+  );
+}
+
+/** Prévias já pedidas (null = o app não tem prévia); pedidas poucas por vez, só quando o cartão aparece na galeria. */
+const previas = new Map<string, string | null>();
+const fila: (() => void)[] = [];
+let ativas = 0;
+function pedirPrevia(provider: string): Promise<string | null> {
+  return new Promise((ok) => {
+    const rodar = () => {
+      ativas++;
+      void motor.previaExterna(provider).then((p) => { previas.set(provider, p ?? null); ok(p ?? null); }).finally(() => { ativas--; fila.shift()?.(); });
+    };
+    if (ativas < 2) rodar(); else fila.push(rodar);
+  });
+}
+
+/** Prévia do widget na galeria. Sem imagem do app, mostra um cartão com a letra do app e o tamanho, nunca um espaço vazio. */
+export function PreviaExterna({ info }: { info: ExternoInfo }) {
+  const caixa = useRef<HTMLDivElement>(null);
+  const [img, setImg] = useState<string | null | undefined>(info.previa ?? previas.get(info.provider));
+  useEffect(() => {
+    if (img !== undefined) return;
+    const el = caixa.current; if (!el) return;
+    let cancelado = false;
+    const ver = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      ver.disconnect();
+      void pedirPrevia(info.provider).then((p) => { if (!cancelado) setImg(p); });
+    }, { rootMargin: "200px" });
+    ver.observe(el);
+    return () => { cancelado = true; ver.disconnect(); };
+  }, [img, info.provider]);
+  return (
+    <div ref={caixa} className="externo-previa-caixa">
+      {img ? <img src={`data:image/png;base64,${img}`} alt="" draggable={false} className="externo-previa" />
+        : <div className="externo externo-cartao" data-carregando={img === undefined}><span className="externo-letra" aria-hidden>{(info.app || info.nome).charAt(0).toUpperCase()}</span><b className="truncate">{info.nome}</b><span className="widget-leve truncate">{info.app}</span></div>}
     </div>
   );
 }

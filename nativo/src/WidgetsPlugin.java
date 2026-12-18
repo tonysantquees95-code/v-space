@@ -9,6 +9,14 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.widget.ImageView;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
@@ -117,25 +125,93 @@ public class WidgetsPlugin extends Plugin {
         return new int[] { Math.max(1, Math.min(4, w)), Math.max(1, Math.min(8, h)) };
     }
 
-    private String previa(AppWidgetProviderInfo p) {
+    private final Map<String, AppWidgetProviderInfo> achados = new HashMap<>();
+
+    private String base64(Bitmap b) {
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        b.compress(Bitmap.CompressFormat.PNG, 90, o);
+        return Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP);
+    }
+
+    /** Imagem de prévia que o app do widget declarou (a maioria dos widgets antigos). */
+    private String previaImagem(AppWidgetProviderInfo p) {
         try {
             Drawable d = p.loadPreviewImage(getContext(), 0);
-            if (d == null) d = p.loadIcon(getContext(), 0);
+            if (d == null) d = p.loadPreviewImage(getContext(), getContext().getResources().getDisplayMetrics().densityDpi);
             if (d == null) return null;
             int w = Math.max(1, d.getIntrinsicWidth()), h = Math.max(1, d.getIntrinsicHeight());
-            float k = Math.min(1f, 360f / Math.max(w, h));
+            float k = Math.min(1f, 320f / Math.max(w, h));
             int lw = Math.max(1, Math.round(w * k)), lh = Math.max(1, Math.round(h * k));
             Bitmap b = Bitmap.createBitmap(lw, lh, Bitmap.Config.ARGB_8888);
-            Canvas c = new Canvas(b);
             d.setBounds(0, 0, lw, lh);
-            d.draw(c);
-            ByteArrayOutputStream o = new ByteArrayOutputStream();
-            b.compress(Bitmap.CompressFormat.PNG, 90, o);
+            d.draw(new Canvas(b));
+            String r = base64(b);
             b.recycle();
-            return Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP);
+            return r;
         } catch (Throwable e) {
             return null;
         }
+    }
+
+    /** Widgets novos (Android 12+) não trazem imagem, trazem um layout de prévia: o app monta e desenha. */
+    private String previaDoDesenho(final AppWidgetProviderInfo info) {
+        final String[] saida = new String[1];
+        final CountDownLatch espera = new CountDownLatch(1);
+        getActivity().runOnUiThread(() -> {
+            try { saida[0] = desenharPrevia(info); } catch (Throwable ignora) { } finally { espera.countDown(); }
+        });
+        try { espera.await(2500, TimeUnit.MILLISECONDS); } catch (InterruptedException ignora) { }
+        return saida[0];
+    }
+
+    private String desenharPrevia(AppWidgetProviderInfo info) throws Exception {
+        Context base = new android.view.ContextThemeWrapper(getContext().getApplicationContext(), android.R.style.Theme_DeviceDefault_DayNight);
+        View v = null;
+        if (Build.VERSION.SDK_INT >= 34) {
+            try {
+                RemoteViews rv = gerente.getWidgetPreview(info.provider, null, AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN);
+                if (rv != null) v = rv.apply(base, new FrameLayout(base));
+            } catch (Throwable ignora) { }
+        }
+        if (v == null && Build.VERSION.SDK_INT >= 31 && info.previewLayout != 0) {
+            try {
+                Context pc = getContext().createPackageContext(info.provider.getPackageName(), Context.CONTEXT_IGNORE_SECURITY);
+                v = LayoutInflater.from(new android.view.ContextThemeWrapper(pc, android.R.style.Theme_DeviceDefault_DayNight)).inflate(info.previewLayout, new FrameLayout(base), false);
+            } catch (Throwable ignora) { }
+        }
+        if (v == null) return null;
+        float d = densidade();
+        int[] c = celulas(info);
+        int w = Math.round((c[0] * 70 - 30) * d), h = Math.round((c[1] * 70 - 30) * d);
+        v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+        v.layout(0, 0, w, h);
+        float k = Math.min(1f, 320f / Math.max(w, h));
+        Bitmap b = Bitmap.createBitmap(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)), Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(b);
+        cv.scale(k, k);
+        v.draw(cv);
+        String r = base64(b);
+        b.recycle();
+        return r;
+    }
+
+    /** Prévia de UM widget, pedida só quando o cartão aparece na galeria (a lista sai rápido, sem imagens). */
+    @PluginMethod
+    public void previa(PluginCall call) {
+        final String chave = call.getString("provider");
+        new Thread(() -> {
+            JSObject r = new JSObject();
+            try {
+                AppWidgetProviderInfo info = chave == null ? null : achados.get(chave);
+                if (info == null) { ComponentName c = componente(chave); info = c == null ? null : achar(c); }
+                if (info != null) {
+                    String b = previaImagem(info);
+                    if (b == null) b = previaDoDesenho(info);
+                    if (b != null) r.put("previa", b);
+                }
+            } catch (Throwable ignora) { }
+            call.resolve(r);
+        }).start();
     }
 
     /** Lista os widgets dos apps instalados, com prévia e tamanho. */
@@ -159,8 +235,7 @@ public class WidgetsPlugin extends Plugin {
                     int[] c = celulas(p);
                     o.put("w", c[0]);
                     o.put("h", c[1]);
-                    String pv = previa(p);
-                    if (pv != null) o.put("previa", pv);
+                    achados.put(chave(p.provider), p);
                     lista.put(o);
                 }
                 JSObject r = new JSObject();
@@ -246,6 +321,7 @@ public class WidgetsPlugin extends Plugin {
             Envoltorio v = vistas.remove(id);
             if (v != null && camada != null) camada.removeView(v);
             liberar(id);
+            try { new File(new File(getContext().getFilesDir(), "widgets-cache"), id + ".png").delete(); } catch (Throwable ignora) { }
             call.resolve();
         });
     }
@@ -269,6 +345,7 @@ public class WidgetsPlugin extends Plugin {
                     double x = o.getDouble("x"), y = o.getDouble("y"), w = o.getDouble("w"), h = o.getDouble("h");
                     double cx = o.getDouble("cx"), cy = o.getDouble("cy"), cw = o.getDouble("cw"), ch = o.getDouble("ch");
                     if (w < 8 || h < 8 || cw < 2 || ch < 2) continue;
+                    boolean editando = o.optBoolean("ed", false);
                     Envoltorio v = vistas.get(id);
                     if (v == null) {
                         v = criarVista(id);
@@ -277,6 +354,7 @@ public class WidgetsPlugin extends Plugin {
                         camada.addView(v);
                     }
                     presentes.add(id);
+                    v.passante = editando;
                     int lw = Math.round((float) (w * d)), lh = Math.round((float) (h * d));
                     FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) v.getLayoutParams();
                     if (lp == null || lp.width != lw || lp.height != lh || lp.leftMargin != Math.round((float) (x * d)) || lp.topMargin != Math.round((float) (y * d))) {
@@ -290,8 +368,11 @@ public class WidgetsPlugin extends Plugin {
                     v.setClipBounds(corte);
                     v.setVisibility(View.VISIBLE);
                     String f = v.falha();
-                    if (f != null) { v.setVisibility(View.INVISIBLE); estados.put(String.valueOf(id), "Android recusou desenhar: " + f); }
-                    else estados.put(String.valueOf(id), v.desenhado() ? "ok" : "aguardando");
+                    // com a foto guardada, a tela de erro do Android (enquanto o app do widget não manda o desenho) fica invisível
+                    boolean comFoto = v.temCapa && !v.desenhado();
+                    v.filho.setAlpha(comFoto ? 0f : 1f);
+                    if (f != null && !comFoto) { v.setVisibility(View.INVISIBLE); estados.put(String.valueOf(id), "Android recusou desenhar: " + f); }
+                    else estados.put(String.valueOf(id), v.desenhado() || v.temCapa ? "ok" : "aguardando");
                 }
                 for (Map.Entry<Integer, Envoltorio> e : vistas.entrySet()) if (!presentes.contains(e.getKey())) e.getValue().setVisibility(View.GONE);
                 JSObject r = new JSObject();
@@ -300,6 +381,17 @@ public class WidgetsPlugin extends Plugin {
             } catch (Throwable e) {
                 call.reject("Não consegui mostrar os widgets: " + e.getClass().getSimpleName());
             }
+        });
+    }
+
+    /** Botão "Tentar de novo" da tela: recomeça a espera pelo desenho do app do widget. */
+    @PluginMethod
+    public void tentarDeNovo(PluginCall call) {
+        final int id = call.getInt("id", -1);
+        getActivity().runOnUiThread(() -> {
+            Envoltorio v = vistas.get(id);
+            if (v != null) v.recomecar();
+            call.resolve();
         });
     }
 
@@ -322,6 +414,7 @@ public class WidgetsPlugin extends Plugin {
         /** Pede ao app dono do widget que mande o desenho de novo; quem cria a vista preenche. */
         Runnable pedirDeNovo = null;
         private int pedidos = 0;
+        Runnable aoDesenhar = null;
 
         /**
          * O widget é desenhado com o tema padrão do Android (DeviceDefault), não com o tema do nosso app: vários widgets usam
@@ -338,6 +431,7 @@ public class WidgetsPlugin extends Plugin {
             ultimo = rv;
             falha = null;
             super.updateAppWidget(rv);
+            if (rv != null && aoDesenhar != null) post(aoDesenhar);
         }
 
         @Override protected View getErrorView() {
@@ -392,7 +486,7 @@ public class WidgetsPlugin extends Plugin {
             if (hv instanceof Vista) ((Vista) hv).pedirDeNovo = () -> pedirAtualizacao(id, info);
             iniciarEscuta();
             pedirAtualizacao(id, info);
-            return new Envoltorio(getContext(), id, hv);
+            return new Envoltorio(getContext(), id, hv, info);
         } catch (Throwable e) {
             erroVista = "Não consegui abrir este widget (" + e.getClass().getSimpleName() + "). Remova e adicione de novo.";
             return null;
@@ -402,7 +496,15 @@ public class WidgetsPlugin extends Plugin {
     /** Segurar abre a edição; arrastar na vertical rola a tela do V-Space; o resto vai para o widget. */
     private class Envoltorio extends FrameLayout {
         final int id;
-        final AppWidgetHostView filho;
+        AppWidgetHostView filho;
+        final AppWidgetProviderInfo info;
+        /** Em edição o widget só aparece: o toque atravessa para a tela web (alças, mover, redimensionar). */
+        boolean passante = false;
+        private boolean bloqueado = false;
+        /** Foto do último desenho, mostrada na hora enquanto o app do widget ainda não mandou o desenho novo. */
+        final ImageView capa;
+        boolean temCapa = false;
+        private int tentativas = 0;
         String falha() { return filho instanceof Vista ? ((Vista) filho).falha : null; }
         /** Só vale "ok" depois que o app dono do widget mandou o desenho de verdade; antes disso a tela mostra o aviso de espera. */
         boolean desenhado() { return filho instanceof Vista && ((Vista) filho).ultimo != null; }
@@ -411,12 +513,25 @@ public class WidgetsPlugin extends Plugin {
         private float y0, ultimoY;
         private boolean rolando = false;
 
-        Envoltorio(Context c, int id, AppWidgetHostView filho) {
+        private File arquivo() { return new File(new File(getContext().getFilesDir(), "widgets-cache"), id + ".png"); }
+
+        Envoltorio(Context c, int id, AppWidgetHostView filho, AppWidgetProviderInfo info) {
             super(c);
             this.id = id;
             this.filho = filho;
+            this.info = info;
             this.folga = ViewConfiguration.get(c).getScaledTouchSlop();
+            capa = new ImageView(c);
+            capa.setScaleType(ImageView.ScaleType.FIT_XY);
+            addView(capa, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            try {
+                File f = arquivo();
+                Bitmap b = f.exists() ? BitmapFactory.decodeFile(f.getAbsolutePath()) : null;
+                if (b != null) { capa.setImageBitmap(b); temCapa = true; }
+            } catch (Throwable ignora) { }
             addView(filho, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            if (temCapa) filho.setAlpha(0f);
+            ligarFilho();
             gesto = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
                 @Override public void onLongPress(MotionEvent e) {
                     JSObject o = new JSObject();
@@ -424,6 +539,85 @@ public class WidgetsPlugin extends Plugin {
                     notifyListeners("widgetLongo", o);
                 }
             });
+            postDelayed(vigia, 3000);
+        }
+
+        private void ligarFilho() {
+            if (filho instanceof Vista) ((Vista) filho).aoDesenhar = () -> {
+                // o desenho de verdade chegou: a foto sai (depois de um instante, para não piscar) e uma foto nova é guardada
+                filho.setAlpha(1f);
+                postDelayed(() -> capa.setVisibility(View.GONE), 150);
+                removeCallbacks(foto);
+                postDelayed(foto, 1500);
+            };
+        }
+
+        private final Runnable foto = () -> {
+            try {
+                int w = filho.getWidth(), h = filho.getHeight();
+                if (w < 8 || h < 8 || !desenhado()) return;
+                float k = Math.min(1f, 640f / Math.max(w, h));
+                final Bitmap b = Bitmap.createBitmap(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)), Bitmap.Config.ARGB_8888);
+                Canvas cv = new Canvas(b);
+                cv.scale(k, k);
+                filho.draw(cv);
+                new Thread(() -> {
+                    try {
+                        File f = arquivo();
+                        File pasta = f.getParentFile();
+                        if (pasta != null) pasta.mkdirs();
+                        FileOutputStream o = new FileOutputStream(f);
+                        b.compress(Bitmap.CompressFormat.PNG, 100, o);
+                        o.close();
+                    } catch (Throwable ignora) { }
+                }).start();
+            } catch (Throwable ignora) { }
+        };
+
+        /** Enquanto o app do widget não mandou o desenho, insiste: pede de novo, cutuca o widget e, por fim, refaz a vista. */
+        private final Runnable vigia = new Runnable() {
+            @Override public void run() {
+                if (desenhado() || tentativas >= 30 || getParent() == null) return;
+                tentativas++;
+                int k = tentativas % 3;
+                try {
+                    if (k == 1) pedirAtualizacao(id, info);
+                    else if (k == 2) {
+                        float d = densidade();
+                        int w = Math.max(40, Math.round(getWidth() / d)) + (tentativas % 2), h = Math.max(40, Math.round(getHeight() / d));
+                        Bundle o = new Bundle();
+                        o.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, w);
+                        o.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, w);
+                        o.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, h);
+                        o.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, h);
+                        gerente.updateAppWidgetOptions(id, o);
+                    } else {
+                        iniciarEscuta();
+                        AppWidgetHostView novo = host.createView(getContext().getApplicationContext(), id, info);
+                        novo.setAppWidget(id, info);
+                        if (novo instanceof Vista) ((Vista) novo).pedirDeNovo = () -> pedirAtualizacao(id, info);
+                        removeView(filho);
+                        filho = novo;
+                        if (temCapa) filho.setAlpha(0f);
+                        addView(filho, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                        ligarFilho();
+                    }
+                } catch (Throwable ignora) { }
+                postDelayed(this, 3000);
+            }
+        };
+
+        void recomecar() {
+            tentativas = 0;
+            removeCallbacks(vigia);
+            if (!desenhado()) post(vigia);
+        }
+
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent e) {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) bloqueado = passante;
+            if (bloqueado) return false;
+            return super.dispatchTouchEvent(e);
         }
 
         @Override

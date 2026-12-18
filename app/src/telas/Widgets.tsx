@@ -289,7 +289,7 @@ export function AreaWidgets({ widgets, bloqueado, aoMudar }: { widgets: Widget[]
     return () => window.removeEventListener("vspace-widget-longo", f);
   }, [widgets, bloqueado]);
   // ao editar, traz o widget para a parte de cima da tela, longe do quadro de opções
-  useEffect(() => { if (sel) window.setTimeout(() => area.current?.querySelector<HTMLElement>("[data-selecionado=true]")?.scrollIntoView({ block: "center", behavior: "smooth" }), 60); }, [sel]);
+  useEffect(() => { if (sel) window.setTimeout(() => area.current?.querySelector<HTMLElement>("[data-selecionado=true]")?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60); }, [sel]);
   if (!widgets.length) return null;
 
   const proposta = (a: Arrasto): Retangulo | null => {
@@ -333,12 +333,13 @@ export function AreaWidgets({ widgets, bloqueado, aoMudar }: { widgets: Widget[]
         {widgets.map((w) => <Celula key={w.id} w={w} selecionado={w.id === sel} bloqueado={bloqueado} arrasto={arr} aoSelecionar={() => setSel(w.id)} aoPressionar={(e, m) => iniciar(e, w, m)} />)}
         {fantasma && <div className="widget-fantasma" aria-hidden style={{ gridColumn: `${fantasma.x + 1} / span ${fantasma.w}`, gridRow: `${fantasma.y + 1} / span ${fantasma.h}` }} />}
       </div>
-      {atual && <div className="widget-reserva" aria-hidden />}
+      {atual && <div className="widget-reserva" data-vista={vista} aria-hidden />}
       {atual && (
         <div className="widget-acoes" role="dialog" aria-label={`Editar ${NOMES_WIDGET[atual.tipo]}`}>
           <div className="widget-acoes-topo">
             {vista !== "raiz" && <button type="button" className="acao-voltar" aria-label="Voltar" onClick={() => setVista("raiz")}><Icone nome="seta" tam={18} className="rotate-180" /></button>}
-            <span className="min-w-0 flex-1"><strong className="block truncate">{vista === "raiz" ? (atual.titulo || NOMES_WIDGET[atual.tipo]) : TITULOS_VISTA[vista]}</strong>{vista === "raiz" && <span className="text-sm text-suave">{atual.tipo === "externo" ? "App do aparelho" : "V-Space"} · {atual.w}×{atual.h}</span>}</span>
+            <span className="min-w-0 flex-1"><strong className="block truncate">{vista === "raiz" ? (atual.titulo || NOMES_WIDGET[atual.tipo]) : TITULOS_VISTA[vista]}</strong>{vista === "raiz" && <span className="text-sm text-suave">{atual.tipo === "externo" ? "App do aparelho" : "V-Space"} · {atual.w}×{atual.h} · arraste para mover</span>}</span>
+            {vista === "raiz" && <button type="button" className="botao-vidro-texto" onClick={() => setSel(null)}><Icone nome="ok" tam={18} />Pronto</button>}
           </div>
           {vista === "raiz" && (
             <>
@@ -346,11 +347,9 @@ export function AreaWidgets({ widgets, bloqueado, aoMudar }: { widgets: Widget[]
                 <button type="button" onClick={() => setVista("tamanho")}><span><Icone nome="grade" tam={20} /></span>Redimensionar</button>
                 <button type="button" onClick={() => setVista("personalizar")}><span><Icone nome="paleta" tam={20} /></span>Personalizar</button>
                 <button type="button" onClick={() => setVista("ajustes")}><span><Icone nome="engrenagem" tam={20} /></span>Ajustes</button>
+                <button type="button" onClick={() => setVista("mais")}><span><Icone nome="mais" tam={20} /></span>Mais</button>
                 <button type="button" className="perigo" onClick={() => { aoMudar(widgets.filter((w) => w.id !== atual.id)); setSel(null); }}><span><Icone nome="lixeira" tam={20} /></span>Remover</button>
               </div>
-              <button type="button" className="acao-linha" onClick={() => setVista("mais")}><span>Mais</span><span className="text-suave">Mover, nome, tamanho…</span><Icone nome="seta" tam={16} /></button>
-              <button type="button" className="acao-linha" onClick={() => setVista("estilo")}><span>Estilo dos widgets</span><span className="text-suave">Todos de uma vez</span><Icone nome="seta" tam={16} /></button>
-              <div className="widget-fim"><button type="button" className="botao-vidro-texto" onClick={() => setSel(null)}><Icone nome="ok" tam={18} />Pronto</button></div>
             </>
           )}
           {vista === "tamanho" && (
@@ -390,6 +389,7 @@ export function AreaWidgets({ widgets, bloqueado, aoMudar }: { widgets: Widget[]
               <button type="button" className="acao-linha" onClick={() => { const fim = Math.max(0, ...widgets.filter((w) => w.id !== atual.id).map((w) => w.y + w.h)); const r = ajustarWidget(widgets, atual.id, { x: atual.x, y: fim, w: atual.w, h: atual.h }); if (r) aoMudar(r); setVista("raiz"); }}><span>Mover para baixo</span><Icone nome="seta" tam={16} className="rotate-90" /></button>
               <button type="button" className="acao-linha" onClick={() => { const r = ajustarWidget(widgets, atual.id, { x: atual.x, y: 0, w: atual.w, h: atual.h }); if (r) aoMudar(r); setVista("raiz"); }}><span>Mover para cima</span><Icone nome="seta" tam={16} className="-rotate-90" /></button>
               {(atual.tipo === "externo" || atual.tipo === "contagem") && <button type="button" className="acao-linha" onClick={() => setVista("ajustes")}><span>Renomear</span><Icone nome="seta" tam={16} /></button>}
+              <button type="button" className="acao-linha" onClick={() => setVista("estilo")}><span>Estilo dos widgets</span><span className="text-suave">Todos de uma vez</span><Icone nome="seta" tam={16} /></button>
             </div>
           )}
           {vista === "estilo" && (
