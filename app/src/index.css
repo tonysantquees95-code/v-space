@@ -1037,3 +1037,35 @@ html[data-movimento="reduzido"] *, html[data-movimento="reduzido"] *::before, ht
 /* lado direito ocupa a altura toda: o trilho não encolhe ao crescer na onda */
 .cat-area[data-trilho="lateral"] .lado { top: 0; bottom: 6px; max-height: none; }
 .cat-area[data-trilho="lateral"] .lado .trilho { flex: 1 1 auto; min-height: 0; }
+
+/* Super ilha (Fase 1): com o Marvin instalado, a ilha ganha a identidade âmbar/M orbital dele.
+   Toque (parada) abre a janela; segurar ~800ms abre já ouvindo; arrastar continua mandando. */
+.ilha.super { border: 1px solid #f5b54459; background: radial-gradient(120px 60px at 18% 50%, #f5b5442e, transparent 70%), #07050a; box-shadow: 0 10px 30px #0008, 0 0 0 1px #000 inset, 0 0 22px #f5b54426; }
+.ilha.super:not(.aberta) { width: min(330px, calc(100% - 16px)); }
+.ilha.super[data-estado="musica"]:not(.aberta), .ilha.super[data-estado="corrida"]:not(.aberta) { width: min(360px, calc(100% - 12px)); }
+.ilha.super .ilha-topo { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: none; }
+.marvin-marca { flex: none; display: grid; place-items: center; filter: drop-shadow(0 0 6px #f5b54466); transition: scale .18s ease; }
+.ilha-marvin-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; text-align: left; }
+.ilha-marvin-txt b { font-size: 16px; letter-spacing: .01em; color: #ffe1a8; white-space: nowrap; }
+.ilha-marvin-txt small { font-size: 11.5px; color: #ffffffb8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ilha.super .ilha-topo[data-parada="true"] { justify-content: flex-start; padding: 7px 16px 7px 12px; min-height: 52px; }
+.ilha.segurando { box-shadow: 0 10px 30px #0008, 0 0 0 1px #f5b54488 inset, 0 0 34px #f5b54455; }
+.ilha.segurando .marvin-marca { scale: 1.14; }
+.ilha.ouvindo { box-shadow: 0 10px 30px #0008, 0 0 0 1px #f5b544 inset, 0 0 42px #f5b54480; }
+.ilha.ouvindo .marvin-marca { animation: marvin-pulso .55s ease-in-out infinite alternate; }
+@keyframes marvin-pulso { from { scale: 1; } to { scale: 1.16; } }
+.ilha-barra { position: relative; }
+.ilha-progresso { position: absolute; left: 16px; right: 16px; bottom: 5px; height: 3px; border-radius: 3px; background: #ffffff26; overflow: hidden; pointer-events: none; }
+.ilha-progresso i { display: block; height: 100%; width: 100%; border-radius: 3px; background: linear-gradient(90deg, #f5b544, #ffd88a); transform-origin: left; animation: ilha-segurar .8s linear forwards; }
+@keyframes ilha-segurar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .ilha.ouvindo .marvin-marca { animation: none; } .ilha-progresso i { animation-duration: .8s; } }
+.ilha-marvin { display: flex; gap: 8px; align-items: stretch; }
+.ilha-marvin-abrir { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; padding: 8px 10px; border-radius: 18px; border: 1px solid #f5b54466; background: linear-gradient(120deg, #f5b54433, #f5b54414 55%, #ffffff0d); color: #fff; }
+.ilha-marvin-abrir .ilha-txt b { color: #ffe1a8; font-size: 15px; }
+.ilha-marvin-abrir .ilha-txt small { white-space: normal; line-height: 1.3; }
+.ilha-marvin-ouvir { flex: none; width: 92px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 8px 6px; border-radius: 18px; background: #f5b544; color: #241503; font-size: 13px; font-weight: 700; }
+.marvin-ondas { display: flex; align-items: center; gap: 3px; height: 18px; }
+.marvin-ondas i { width: 3.5px; border-radius: 3px; background: #241503; animation: viva .7s ease-in-out infinite; }
+.marvin-ondas i:nth-child(1) { height: 8px; } .marvin-ondas i:nth-child(2) { height: 16px; animation-delay: -.18s; }
+.marvin-ondas i:nth-child(3) { height: 12px; animation-delay: -.36s; } .marvin-ondas i:nth-child(4) { height: 7px; animation-delay: -.5s; }
+@media (max-width: 360px) { .ilha-marvin-ouvir { width: 82px; } .ilha-marvin-txt small { font-size: 11px; } }
