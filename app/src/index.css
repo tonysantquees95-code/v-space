@@ -981,3 +981,6 @@ html[data-movimento="reduzido"] *, html[data-movimento="reduzido"] *::before, ht
 .acao-cartao.destaque strong { font-size: 14px; }
 .rel-amostra[data-segundos="true"] .sg { font-size: max(10px, .52em); }
 .orbe-item[data-acao="configuracoes"] span { font-size: 8px; }
+.widget-reserva[data-vista="raiz"] { height: 352px; }
+.hora .sg, .rel-amostra .sg { font-size: max(10px, .42em); }
+.orbe-item[data-acao="configuracoes"] span { font-size: 9.5px; letter-spacing: -.05em; transform: scaleX(.9); max-width: 68px; }
