@@ -83,6 +83,15 @@ export const motorDemo: Motor = {
   mostrarExternos: async () => ({}),
   previaExterna: async () => undefined,
   tentarWidgetDeNovo: async () => undefined,
+  reconciliarExternos: async (itens) => {
+    const conhecidos = new Set(["com.google.android.calendar/Agenda", "com.google.android.calendar/Mes", "com.google.android.apps.wellbeing/Tempo"]);
+    const vistos = new Set<number>();
+    return itens.map((x) => {
+      if (!conhecidos.has(x.provider)) return { estado: "ausente" as const };
+      if (x.appId >= 0 && !vistos.has(x.appId)) { vistos.add(x.appId); return { estado: "ok" as const, appId: x.appId }; }
+      return { estado: "religado" as const, appId: 100 + (x.provider.length % 50) };
+    });
+  },
   aoEventoExterno: () => () => undefined,
   agendaPermitida: async () => true,
   pedirAgenda: async () => true,

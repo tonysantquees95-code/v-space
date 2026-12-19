@@ -29,7 +29,8 @@ const abrirMenuVazio = async (p, onde) => { await p.locator(onde).first().click(
 const entrar = async (p, nome) => { await p.getByRole("button", { name: new RegExp(`^${nome},`) }).click(); await p.waitForTimeout(250); };
 
 const SESSAO = JSON.stringify({ token: "demo", email: "demo@vetorial.tech", nome: "Demo" });
-const base = { "vspace.sessao": SESSAO, "vhome.tour": "1", "vhome.termos": TERMOS, "vhome.novidades.vistas": "9999", "vhome.permissoes": "3" };
+const DICAS_VISTAS = JSON.stringify(["categorias", "orbe", "cima", "dois-dedos", "segurar"]);
+const base = { "vspace.sessao": SESSAO, "vhome.tour": "1", "vhome.termos": TERMOS, "vhome.novidades.vistas": "9999", "vhome.permissoes": "3", "vspace.dicas.v1": DICAS_VISTAS };
 const CLIMA_CACHE = JSON.stringify({ chave: "-30.033,-51.23", quando: Date.now(), clima: { temp: 28, codigo: 0, max: 29, min: 20, vento: 10, dia: true } });
 const _h = Array.from({ length: 24 }, (_, i) => `2026-11-19T${String(i).padStart(2, "0")}:00`);
 const PREV_CACHE = JSON.stringify({ chave: "-30.033,-51.23", quando: Date.now(), dados: { hourly: { time: [..._h, ..._h.map((x) => x.replace("19T", "20T"))], temperature_2m: Array(48).fill(27), weather_code: Array(48).fill(1) }, daily: { time: ["2026-11-19", "2026-11-20", "2026-11-21", "2026-11-22", "2026-11-23", "2026-11-24"], temperature_2m_max: [29, 28, 29, 24, 27, 26], temperature_2m_min: [20, 20, 20, 19, 17, 18], weather_code: [0, 61, 1, 3, 0, 2] } } });
@@ -53,7 +54,12 @@ export default {
     widgets: { ...base, "vhome.banco": comWidgets },
     widgetsLivres: { ...base, "vhome.banco": cats({ widgets: [{ id: "w1", tipo: "relogio-analogico", x: 0, y: 0, w: 2, h: 2, estilo: "fosco" }, { id: "w2", tipo: "bateria", x: 2, y: 0, w: 2, h: 2, estilo: "transparente" }, { id: "w3", tipo: "agenda", x: 0, y: 2, w: 4, h: 2, estilo: "solido" }] }) },
     redondo: { ...base, "vhome.banco": redondo },
-    semConta: { "vhome.tour": "1", "vhome.termos": TERMOS, "vhome.novidades.vistas": "9999" },
+    semConta: { "vhome.tour": "1", "vhome.termos": TERMOS, "vhome.novidades.vistas": "9999", "vhome.permissoes": "3", "vspace.dicas.v1": DICAS_VISTAS, "vhome.banco": cats() },
+    dicas: { ...base, "vspace.dicas.v1": "[]", "vhome.banco": cats() },
+    trilhoRotulos: { ...base, "vhome.banco": cats({ trilhoRotulos: "sempre" }) },
+    externoPendente: { ...base, "vhome.banco": cats({ widgets: [
+      { id: "x1", tipo: "externo", x: 0, y: 0, w: 4, h: 2, estilo: "vidro", provider: "com.google.android.calendar/Mes", appId: 101, titulo: "Agenda: Visualização por mês" },
+      { id: "x2", tipo: "externo", x: 0, y: 2, w: 4, h: 2, estilo: "vidro", provider: "com.exemplo.sumiu/Widget", appId: -1, titulo: "App sumido: Widget" }] }) },
     categorias: { ...base, "vhome.banco": cats() },
     blocos: { ...base, "vhome.banco": cats({ modo: "blocos" }) },
     minimalista: { ...base, "vhome.banco": cats({ modo: "minimalista" }) },
@@ -233,9 +239,17 @@ export default {
     ["estudio-categorias-modo", "categorias", async (p) => { await abrirEstudio(p); await aba(p, "Categorias"); await aba(p, "Tela inicial"); }],
     ["estudio-categorias-lista", "categorias", async (p) => { await abrirEstudio(p); await aba(p, "Categorias"); await aba(p, "Suas categorias"); await p.getByRole("button", { name: "Editar Jogos" }).waitFor(); }],
     ["estudio-categorias-editar", "categorias", async (p) => { await abrirEstudio(p); await aba(p, "Categorias"); await aba(p, "Suas categorias"); await p.getByRole("button", { name: "Editar Jogos" }).click(); await p.getByRole("dialog", { name: "Editar categoria" }).waitFor(); }],
-    ["conta-entrada", "semConta", async (p) => { await p.getByRole("dialog", { name: "Entrar com o Vetorial ID" }).waitFor(); await p.getByRole("button", { name: "Entrar", exact: true }).waitFor(); }],
-    ["conta-criar", "semConta", async (p) => { await p.getByRole("button", { name: /Não tenho conta/ }).click(); await p.getByText("Senha de recuperação (6 números)").waitFor(); }],
-    ["conta-recuperar", "semConta", async (p) => { await p.getByRole("button", { name: "Recuperar" }).click(); await p.waitForTimeout(300); }],
+    // Vetorial ID não bloqueia a home: sem conta a tela inicial abre, e a conta é pedida no Estúdio
+    ["sem-conta-home", "semConta", async (p) => { await p.waitForSelector(".inicio", { timeout: 5000 }); await p.getByRole("button", { name: "Abrir o Estúdio" }).waitFor(); }],
+    ["conta-entrada", "semConta", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Conta"); await p.getByRole("button", { name: "Entrar com o Vetorial ID" }).click(); await p.getByRole("dialog", { name: "Entrar com o Vetorial ID" }).waitFor(); await p.getByRole("button", { name: "Entrar", exact: true }).waitFor(); }],
+    ["conta-criar", "semConta", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Conta"); await p.getByRole("button", { name: "Entrar com o Vetorial ID" }).click(); await p.getByRole("button", { name: /Não tenho conta/ }).click(); await p.getByText("Senha de recuperação (6 números)").waitFor(); }],
+    ["conta-recuperar", "semConta", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Conta"); await p.getByRole("button", { name: "Entrar com o Vetorial ID" }).click(); await p.getByRole("button", { name: "Recuperar" }).click(); await p.waitForTimeout(300); }],
+    ["estudio-busca", "categorias", async (p) => { await abrirEstudio(p); await p.getByLabel("Buscar no Estúdio").fill("fonte grande"); await p.getByRole("button", { name: /Acessibilidade: fonte/ }).waitFor(); }],
+    ["estudio-acessibilidade", "categorias", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Acessibilidade"); await p.getByText("Tamanho da fonte").waitFor(); }],
+    ["estudio-padrao-recomendado", "categorias", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Geral"); await p.getByRole("button", { name: "Aplicar o padrão recomendado" }).waitFor(); }],
+    ["categorias-trilho-rotulos", "trilhoRotulos", async (p) => { await p.locator(".trilho[data-rotulos='sempre'] .trilho-rotulo").first().waitFor(); }],
+    ["dicas-gestos", "dicas", async (p) => { await p.getByRole("button", { name: "Entendi", exact: true }).waitFor(); }],
+    ["widget-externo-aguardando-erro", "externoPendente", async (p) => { await p.getByRole("button", { name: "Religar widget" }).waitFor(); await p.getByText(/Aparece no aparelho|Carregando o widget/).first().waitFor(); }],
     ["estudio-conta", "categorias", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Conta"); await p.getByText("demo@vetorial.tech").waitFor(); }],
     ["estudio-grade-mais-colunas", "completo", async (p) => {
       await abrirEstudio(p); await aba(p, "Início");

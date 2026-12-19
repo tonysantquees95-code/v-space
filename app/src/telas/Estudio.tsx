@@ -2,7 +2,9 @@ import { CORES_RELOGIO, FACES, FONTES_RELOGIO, NOMES_CENAS, RELOGIOS, type Visua
 import { imagemDaCena } from "../paisagens.js";
 import { RelogioAmostra } from "./Relogio";
 import { ORBE_NOMES } from "./Orbe";
-import { ACOES_ORBE, MAX_ORBE, MIN_ORBE, limparOrbe, type Trilho } from "../dados.ts";
+import { ACOES_ORBE, MAX_ORBE, MIN_ORBE, aplicarPadraoOpinativo, limparOrbe, type Trilho, type TrilhoRotulos } from "../dados.ts";
+import { buscarAjustes } from "../busca.ts";
+import { limparDicas } from "../dicas";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FeedbackDoApp } from "./FeedbackDoApp";
 import {
@@ -60,7 +62,7 @@ const SECOES: DefSecao[] = [
   { id: "apps", nome: "Aplicativos", icone: "gaveta", partes: [{ id: "gaveta", nome: "Disposição", icone: "gaveta" }, { id: "geral", nome: "Geral", icone: "ajustes" }, { id: "icones", nome: "Ícones", icone: "forma" }, { id: "ocultos", nome: "Ocultos", icone: "ocultar" }] },
   { id: "papel", nome: "Papel de parede", icone: "papel", partes: [{ id: "escolha", nome: "Escolha", icone: "papel" }, { id: "luz", nome: "Luz do dia", icone: "tema" }, { id: "favoritos", nome: "Favoritos", icone: "ok" }, { id: "fontes", nome: "Fontes", icone: "papel" }, { id: "geral", nome: "Geral", icone: "ajustes" }, { id: "ajustes", nome: "Editor", icone: "ajustes" }] },
   { id: "widgets", nome: "Widgets", icone: "widgets", partes: [{ id: "adicionar", nome: "Adicionar", icone: "mais" }, { id: "gerenciar", nome: "Gerenciar", icone: "lista" }, { id: "geral", nome: "Geral", icone: "ajustes" }] },
-  { id: "config", nome: "Configurações", icone: "engrenagem", partes: [{ id: "conta", nome: "Conta", icone: "social" }, { id: "geral", nome: "Geral", icone: "ajustes" }, { id: "gestos", nome: "Gestos", icone: "gesto" }, { id: "menu", nome: "Menu", icone: "grade" }, { id: "atalhos", nome: "Atalhos", icone: "nota" }, { id: "privacidade", nome: "Privacidade", icone: "olho" }, { id: "backup", nome: "Backup", icone: "backup" }, { id: "seguro", nome: "Espaço seguro", icone: "cofre" }, { id: "padrao", nome: "Launcher", icone: "casa" }, { id: "sobre", nome: "Sobre", icone: "info" }] },
+  { id: "config", nome: "Configurações", icone: "engrenagem", partes: [{ id: "conta", nome: "Conta", icone: "social" }, { id: "geral", nome: "Geral", icone: "ajustes" }, { id: "acessibilidade", nome: "Acessibilidade", icone: "olho" }, { id: "gestos", nome: "Gestos", icone: "gesto" }, { id: "menu", nome: "Menu", icone: "grade" }, { id: "atalhos", nome: "Atalhos", icone: "nota" }, { id: "privacidade", nome: "Privacidade", icone: "olho" }, { id: "backup", nome: "Backup", icone: "backup" }, { id: "seguro", nome: "Espaço seguro", icone: "cofre" }, { id: "padrao", nome: "Launcher", icone: "casa" }, { id: "sobre", nome: "Sobre", icone: "info" }] },
 ];
 const ENTRADA: Record<string, [Secao, string]> = { visual: ["visual", "fundo"], temas: ["visual", "fundo"], widgets: ["widgets", "adicionar"], papel: ["papel", "escolha"], icones: ["inicio", "icones"], inicio: ["inicio", "grade"], categorias: ["categorias", "lista"] };
 
@@ -102,7 +104,7 @@ function Previa({ banco, porPacote, papel, aoVoltar }: { banco: Banco; porPacote
     <div className="editor-previa" ref={caixa} role="button" tabIndex={0} aria-label="Voltar para a tela inicial" title="Toque para voltar à tela inicial" onClick={aoVoltar} onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); aoVoltar(); } }}>
       <div className="previa-moldura" style={{ width: L * k, height: A * k }} {...{ inert: true }}>
         <div className="previa-tela" style={{ width: L, height: A, transform: `scale(${k})` }}>
-          <Inicio banco={banco} porPacote={porPacote} aoAbrirApp={nada} aoMenuApp={nada} aoAbrirPasta={nada} aoGaveta={nada} aoEstudio={nada} aoMenuVazio={nada} papel={papel} />
+          <Inicio banco={banco} porPacote={porPacote} aoAbrirApp={nada} aoMenuApp={nada} aoAbrirPasta={nada} aoGaveta={nada} aoEstudio={nada} aoMenuVazio={nada} papel={papel} semDicas />
         </div>
       </div>
     </div>
@@ -136,6 +138,8 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
   const [erro, setErro] = useState("");
   const [cidade, setCidade] = useState("");
   const [buscaW, setBuscaW] = useState("");
+  const [buscaEstudio, setBuscaEstudio] = useState("");
+  const [antesPadrao, setAntesPadrao] = useState<Banco | null>(null);
   const [appW, setAppW] = useState("");
   const [externos, setExternos] = useStateP<ExternoInfo[] | null>(null);
   const [criandoExterno, setCriandoExterno] = useStateP("");
@@ -156,10 +160,14 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
   useEffect(() => { if (secao === "config" && parte === "atalhos") { const ler = () => { void motor.musicaPermitida().then(setMusicaOk); }; ler(); document.addEventListener("visibilitychange", ler); return () => document.removeEventListener("visibilitychange", ler); } }, [secao, parte]);
   useEffect(() => { void motor.ehPadrao().then(setPadrao).catch(() => setPadrao(null)); }, []);
   useEffect(() => {
-    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") aoFechar(); };
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (buscaEstudio) setBuscaEstudio("");
+      else aoFechar();
+    };
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, [aoFechar]);
+  }, [aoFechar, buscaEstudio]);
   const mudarVisual = (x: Partial<Visual>) => aoMudar((b) => ({ ...b, visual: { ...b.visual, ...x } }));
   const porPacote = useMemo(() => new Map(apps.map((a) => [a.pacote, a])), [apps]);
   const t = banco.tema;
@@ -168,6 +176,36 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
   const cheio = banco.widgets.length >= MAX_WIDGETS;
   const ir = (s: Secao) => { setSecao(s); setParte(SECOES.find((x) => x.id === s)!.partes[0]!.id); setErro(""); };
   const nomeDaParte = def.partes.find((p) => p.id === parte)?.nome ?? "";
+  const irParaDestino = (destino: string) => {
+    setBuscaEstudio("");
+    setErro("");
+    if (destino === "@organizar") { aoOrganizar(); return; }
+    const [s, p] = destino.split("/");
+    const sec = SECOES.find((x) => x.id === s);
+    if (sec && sec.partes.some((x) => x.id === p)) { setSecao(sec.id); setParte(p!); }
+  };
+  const resultadosBusca = useMemo(() => {
+    const q = buscaEstudio.trim();
+    if (q.length < 2) return [];
+    const semAcento = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const alvo = semAcento(q);
+    const vistos = new Set<string>();
+    const saida: { titulo: string; onde: string; destino: string }[] = [];
+    for (const a of buscarAjustes(q)) {
+      if (vistos.has(a.destino)) continue;
+      vistos.add(a.destino);
+      saida.push({ titulo: a.titulo, onde: a.onde, destino: a.destino });
+    }
+    for (const s of SECOES) for (const p of s.partes) {
+      const destino = `${s.id}/${p.id}`;
+      if (vistos.has(destino)) continue;
+      if (semAcento(`${s.nome} ${p.nome}`).includes(alvo)) {
+        vistos.add(destino);
+        saida.push({ titulo: p.nome, onde: s.nome, destino });
+      }
+    }
+    return saida.slice(0, 20);
+  }, [buscaEstudio]);
 
   const usarPapel = (url: string | null) => {
     mudarVisual({ cena: "" });
@@ -212,8 +250,10 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
       if (texto === null) return;
       const b = importar(texto);
       if (!b) { setErro("Esse arquivo não é um backup do V-Space."); return; }
-      aoMudar(() => reconciliar(b, new Set(apps.map((a) => a.pacote))));
-      aviso("Backup restaurado.");
+      const restaurado = reconciliar(b, new Set(apps.map((a) => a.pacote)));
+      aoMudar(() => restaurado);
+      const pendentes = restaurado.widgets.filter((w) => w.tipo === "externo" && (w.appId ?? -1) < 0).length;
+      aviso(pendentes ? `Backup restaurado. ${pendentes} widget${pendentes > 1 ? "s" : ""} de outro aparelho precisa${pendentes > 1 ? "m" : ""} religar na tela inicial.` : "Backup restaurado.");
     } catch { setErro("Não consegui ler o arquivo."); }
   };
 
@@ -444,6 +484,7 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
           <label className="block text-sm text-suave">Vinheta (bordas escuras)
             <input type="range" aria-label="Vinheta" className="mt-1 w-full" min={VINHETA.min} max={VINHETA.max} value={t.vinheta} onChange={(ev) => aoMudar((b) => ajustarTema(b, { vinheta: Number(ev.target.value) }))} />
           </label>
+          <div className="mt-4"><Linha titulo="Escurecer papel claro" texto="Se a foto for clara, o V-Space escurece um pouco por cima para o texto continuar legível."><Interruptor rotulo="Escurecer papel claro automaticamente" ligado={banco.acessibilidade.escurecerPapelClaro} aoMudar={(v) => aoMudar((b) => ({ ...b, acessibilidade: { ...b.acessibilidade, escurecerPapelClaro: v } }))} /></Linha></div>
         </Cartao>
       ) : <p className="text-sm text-suave">Escolha um papel de parede primeiro (parte “Escolha”) para ajustar o desfoque e o escurecimento.</p>;
       case "widgets/adicionar": return (
@@ -506,7 +547,26 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
       case "widgets/gerenciar": return (
         <Cartao titulo={`No seu início (${banco.widgets.length} de ${MAX_WIDGETS})`}>
           {banco.widgets.length === 0 ? <p className="text-sm text-suave">Nenhum widget ainda. Vá em “Adicionar”.</p>
-            : <ul className="space-y-1">{banco.widgets.map((x) => <li key={x.id} className="flex items-center justify-between gap-3"><span className="min-w-0 truncate">{x.tipo === "externo" && x.titulo ? x.titulo : NOMES_WIDGET[x.tipo]}{x.cidade ? ` · ${x.cidade}` : ""}</span><Botao aria-label={`Remover ${NOMES_WIDGET[x.tipo]}`} onClick={() => aoMudar((b) => removerWidget(b, x.id))}><Icone nome="lixeira" tam={18} />Remover</Botao></li>)}</ul>}
+            : <ul className="space-y-1">{banco.widgets.map((x) => {
+              const precisaReligar = x.tipo === "externo" && (x.appId ?? -1) < 0;
+              const nome = x.tipo === "externo" && x.titulo ? x.titulo : NOMES_WIDGET[x.tipo];
+              return (
+                <li key={x.id} className="flex min-h-12 items-center justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="block truncate">{nome}{x.cidade ? ` · ${x.cidade}` : ""}</span>
+                    {precisaReligar && <span className="block text-xs text-suave">Precisa religar com o Android</span>}
+                  </span>
+                  <span className="flex shrink-0 gap-2">
+                    {precisaReligar && x.provider && <Botao variante="primario" aria-label={`Religar ${nome}`} onClick={() => {
+                      void motor.criarWidgetExterno(x.provider!)
+                        .then((r) => { aoMudar((b) => ({ ...b, widgets: b.widgets.map((w) => (w.id === x.id ? { ...w, appId: r.id } : w)) })); aviso(`${nome} religado.`); })
+                        .catch(() => setErro("Não consegui religar esse widget. Veja se o app dele ainda está instalado."));
+                    }}>Religar</Botao>}
+                    <Botao aria-label={`Remover ${nome}`} onClick={() => aoMudar((b) => removerWidget(b, x.id))}><Icone nome="lixeira" tam={18} />Remover</Botao>
+                  </span>
+                </li>
+              );
+            })}</ul>}
         </Cartao>
       );
       case "config/conta": return (
@@ -514,7 +574,7 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
           {email ? (
             <div className="space-y-3"><p className="text-sm">Você está conectado como <b className="break-all">{email}</b>. A mesma conta vale para todos os apps da Vetorial Tech.</p><Botao onClick={aoSairDaConta}>Sair da conta</Botao></div>
           ) : (
-            <div className="space-y-3"><p className="text-sm text-suave">Você ainda não entrou. A conta libera a inteligência artificial (Organizar com IA).</p><Botao variante="primario" onClick={aoEntrarConta}>Entrar com o Vetorial ID</Botao></div>
+            <div className="space-y-3"><p className="text-sm text-suave">Você ainda não entrou — e a tela inicial funciona sem conta. O Vetorial ID libera a inteligência artificial (Organizar com IA) e vale para todos os apps da Vetorial Tech.</p><Botao variante="primario" onClick={aoEntrarConta}>Entrar com o Vetorial ID</Botao></div>
           )}
         </Cartao>
       );
@@ -544,6 +604,10 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
           <Cartao titulo="Dois dedos para cima"><Seletor<AcaoGesto> rotulo="Dois dedos para cima" valor={banco.gestos.doisCima} opcoes={[{ id: "nada", nome: "Nada" }, { id: "gaveta", nome: "Todos os apps" }, { id: "pesquisa", nome: "Pesquisar" }, { id: "estudio", nome: "Abrir o Estúdio" }, { id: "seguro", nome: "Espaço seguro" }, { id: "bloquear", nome: "Bloquear/liberar layout" }]} aoMudar={(v) => aoMudar((b) => ({ ...b, gestos: { ...b.gestos, doisCima: v } }))} /></Cartao>
           <Cartao titulo="Dois dedos para baixo"><Seletor<AcaoGesto> rotulo="Dois dedos para baixo" valor={banco.gestos.doisBaixo} opcoes={[{ id: "nada", nome: "Nada" }, { id: "gaveta", nome: "Todos os apps" }, { id: "pesquisa", nome: "Pesquisar" }, { id: "estudio", nome: "Abrir o Estúdio" }, { id: "seguro", nome: "Espaço seguro" }, { id: "bloquear", nome: "Bloquear/liberar layout" }]} aoMudar={(v) => aoMudar((b) => ({ ...b, gestos: { ...b.gestos, doisBaixo: v } }))} /></Cartao>
           <Cartao><Linha titulo="Bloquear layout" texto="Impede tirar, mover ou agrupar apps da tela inicial sem querer."><Interruptor rotulo="Bloquear layout" ligado={banco.bloqueado} aoMudar={(v) => aoMudar((b) => ({ ...b, bloqueado: v }))} /></Linha></Cartao>
+          <Cartao titulo="Dicas de gestos">
+            <p className="mb-3 text-sm text-suave">Na primeira vez, a tela inicial mostra dicas curtas dos gestos (categorias, orbe, deslizar, dois dedos e segurar). Dá para ver de novo:</p>
+            <Botao onClick={() => { limparDicas(); aviso("As dicas vão aparecer de novo na tela inicial."); }}>Mostrar as dicas de novo</Botao>
+          </Cartao>
           <p className="text-sm text-suave">Gestos pelas bordas da tela, apertar o aparelho e abrir a barra de notificações precisam de permissões especiais do Android e não estão disponíveis.</p>
         </div>
       );
@@ -601,9 +665,41 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
           <Cartao><Linha titulo="Esconder o conteúdo" texto="Mostra só o nome do app."><Interruptor rotulo="Esconder o conteúdo" ligado={banco.visual.sigilo} aoMudar={(sigilo) => mudarVisual({ sigilo })} /></Linha></Cartao>
         </div>
       );
+      case "config/acessibilidade": return (
+        <div className="space-y-4">
+          <Cartao titulo="Tamanho da fonte">
+            <Seletor<string> rotulo="Tamanho da fonte" valor={String(banco.acessibilidade.fonte)} opcoes={[{ id: "100", nome: "Normal" }, { id: "115", nome: "Grande" }, { id: "130", nome: "Maior" }]} aoMudar={(v) => aoMudar((b) => ({ ...b, acessibilidade: { ...b.acessibilidade, fonte: v === "130" ? 130 : v === "115" ? 115 : 100 } }))} />
+            <p className="mt-2 text-sm text-suave">Aumenta os nomes dos apps, das categorias e dos widgets.</p>
+          </Cartao>
+          <Cartao titulo="Movimento">
+            <Seletor<string> rotulo="Movimento" valor={banco.acessibilidade.movimento} opcoes={[{ id: "sistema", nome: "Como o aparelho" }, { id: "reduzido", nome: "Reduzido" }]} aoMudar={(v) => aoMudar((b) => ({ ...b, acessibilidade: { ...b.acessibilidade, movimento: v === "reduzido" ? "reduzido" : "sistema" } }))} />
+            <p className="mt-2 text-sm text-suave">Reduzido corta animações e rolagens suaves. “Como o aparelho” segue a preferência do Android.</p>
+          </Cartao>
+          <Cartao titulo="Contraste">
+            <Seletor<string> rotulo="Contraste" valor={banco.acessibilidade.contraste} opcoes={[{ id: "normal", nome: "Normal" }, { id: "alto", nome: "Alto" }]} aoMudar={(v) => aoMudar((b) => ({ ...b, acessibilidade: { ...b.acessibilidade, contraste: v === "alto" ? "alto" : "normal" } }))} />
+            <p className="mt-2 text-sm text-suave">Alto reforça bordas e textos e escurece mais o papel de parede.</p>
+          </Cartao>
+          <Cartao><Linha titulo="Escurecer papel claro" texto="Foto clara ganha um escurecimento automático para o texto continuar legível."><Interruptor rotulo="Escurecer papel claro automaticamente" ligado={banco.acessibilidade.escurecerPapelClaro} aoMudar={(v) => aoMudar((b) => ({ ...b, acessibilidade: { ...b.acessibilidade, escurecerPapelClaro: v } }))} /></Linha></Cartao>
+          <Cartao titulo="Leitor de tela e dicas">
+            <p className="mb-3 text-sm text-suave">Os botões e categorias têm nomes para o TalkBack. As dicas de gestos da tela inicial podem voltar:</p>
+            <Botao onClick={() => { limparDicas(); aviso("As dicas vão aparecer de novo na tela inicial."); }}>Mostrar as dicas de novo</Botao>
+          </Cartao>
+        </div>
+      );
       case "config/geral": return (
         <div className="space-y-4">
-          <Cartao titulo="Barra de categorias"><Seletor<Trilho> rotulo="Posição da barra de categorias" valor={banco.trilho} opcoes={[{ id: "lateral", nome: "Na lateral" }, { id: "inferior", nome: "Embaixo" }]} aoMudar={(v) => aoMudar((b) => ({ ...b, trilho: v }))} /></Cartao>
+          <Cartao titulo="Padrão recomendado">
+            <p className="mb-3 text-sm text-suave">Um jeito pronto de usar o V-Space: categorias com nome no trilho, relógio, música, faixa de atalhos, gestos e orbe ligados. Seus apps, favoritos, categorias, widgets, papel de parede e acessibilidade ficam como estão.</p>
+            <div className="flex flex-wrap gap-3">
+              <Botao variante="primario" onClick={() => { setAntesPadrao(banco); aoMudar((b) => aplicarPadraoOpinativo(b)); aviso("Padrão recomendado aplicado. Dá para desfazer aqui."); }}>Aplicar o padrão recomendado</Botao>
+              {antesPadrao && <Botao onClick={() => { aoMudar(() => antesPadrao); setAntesPadrao(null); aviso("Voltei para como estava."); }}>Desfazer</Botao>}
+            </div>
+          </Cartao>
+          <Cartao titulo="Barra de categorias">
+            <Seletor<Trilho> rotulo="Posição da barra de categorias" valor={banco.trilho} opcoes={[{ id: "lateral", nome: "Na lateral" }, { id: "inferior", nome: "Embaixo" }]} aoMudar={(v) => aoMudar((b) => ({ ...b, trilho: v }))} />
+            <p className="mb-2 mt-4 text-sm text-suave">Nome embaixo do ícone</p>
+            <Seletor<TrilhoRotulos> rotulo="Nomes no trilho de categorias" valor={banco.trilhoRotulos} opcoes={[{ id: "sempre", nome: "Sempre" }, { id: "ativa", nome: "Só na aberta" }, { id: "nunca", nome: "Nunca" }]} aoMudar={(v) => aoMudar((b) => ({ ...b, trilhoRotulos: v }))} />
+          </Cartao>
           <Cartao><Linha titulo="Vibrar ao segurar" texto="Uma vibração curta quando o aperto longo abre um menu."><Interruptor rotulo="Vibrar ao segurar" ligado={banco.vibrar} aoMudar={(v) => aoMudar((b) => ({ ...b, vibrar: v }))} /></Linha></Cartao>
           <Cartao><Linha titulo="Relógio" texto="Hora e data no alto da tela inicial."><Interruptor rotulo="Relógio da tela inicial" ligado={banco.relogio} aoMudar={(v) => aoMudar((b) => ({ ...b, relogio: v }))} /></Linha></Cartao>
           <Cartao><Linha titulo="Selos de notificação" texto="Número de notificações nos ícones."><Interruptor rotulo="Selos nos ícones" ligado={t.selos} aoMudar={(v) => aoMudar((b) => ajustarTema(b, { selos: v }))} /></Linha></Cartao>
@@ -698,6 +794,11 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
     <div className="editor" role="dialog" aria-modal="true" aria-label="Estúdio">
       <header className="editor-cab">
         <h2 className="min-w-0 truncate text-lg font-extrabold">Estúdio</h2>
+        <label className="busca-estudio">
+          <Icone nome="pesquisa" tam={18} />
+          <input type="search" aria-label="Buscar no Estúdio" placeholder="Buscar ajuste…" value={buscaEstudio} onChange={(e) => setBuscaEstudio(e.target.value)} />
+          {buscaEstudio && <button type="button" aria-label="Limpar a busca" onClick={() => setBuscaEstudio("")}><Icone nome="fechar" tam={16} /></button>}
+        </label>
         <button type="button" onClick={aoFechar} aria-label="Fechar" className="grid size-11 flex-none place-items-center rounded-full text-suave hover:bg-white/5"><Icone nome="fechar" /></button>
       </header>
       <div className="editor-topo">
@@ -709,12 +810,26 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
           {def.partes.map((p) => <button key={p.id} role="tab" type="button" aria-selected={parte === p.id} onClick={() => { setParte(p.id); setErro(""); }} className="editor-item"><span className="editor-icone"><Icone nome={p.icone} tam={26} /></span><span>{p.nome}</span></button>)}
         </div>
       </div>
-      <section className="editor-painel" aria-label={`${def.nome}: ${nomeDaParte}`}>
+      <section className="editor-painel" aria-label={buscaEstudio.trim().length >= 2 ? "Resultados da busca no Estúdio" : `${def.nome}: ${nomeDaParte}`}>
         <div className="mx-auto w-full max-w-xl">
-        <p className="text-sm text-suave">{def.nome}</p>
-        <h3 className="mb-3 text-2xl font-extrabold">{nomeDaParte}</h3>
-        {erro && <div className="mb-3"><Aviso tom="erro">{erro}</Aviso></div>}
-        <div className="space-y-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{painel}</div>
+        {buscaEstudio.trim().length >= 2 ? (
+          <>
+            <p className="text-sm text-suave">Busca no Estúdio</p>
+            <h3 className="mb-3 text-2xl font-extrabold">“{buscaEstudio.trim()}”</h3>
+            {resultadosBusca.length === 0
+              ? <p className="text-sm text-suave" role="status">Nada encontrado. Tente outra palavra, como “relógio”, “fonte” ou “backup”.</p>
+              : <ul className="space-y-2" role="listbox" aria-label="Ajustes encontrados">{resultadosBusca.map((r) => (
+                <li key={r.destino}><button type="button" className="busca-resultado" onClick={() => irParaDestino(r.destino)}><span className="min-w-0"><b className="block truncate">{r.titulo}</b><span className="block truncate text-xs text-suave">{r.onde}</span></span><Icone nome="seta" tam={18} /></button></li>
+              ))}</ul>}
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-suave">{def.nome}</p>
+            <h3 className="mb-3 text-2xl font-extrabold">{nomeDaParte}</h3>
+            {erro && <div className="mb-3"><Aviso tom="erro">{erro}</Aviso></div>}
+            <div className="space-y-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{painel}</div>
+          </>
+        )}
         </div>
       </section>
       {editCat && <NovaCategoria inicial={editCat === "nova" ? undefined : editCat} aoFechar={() => setEditCat(null)}

@@ -3,14 +3,15 @@ import { ajustarWidget, alturaDosWidgets, editarWidget, COLUNAS_WIDGET, estiloDo
 import { Icone } from "../icones";
 import { CorpoExtra, CorpoVivo, EXEMPLO, definirLugar } from "./WidgetsExtra";
 import { ExternoCorpo } from "./Externos";
-import { usePressaoLonga } from "../ui";
+import { comportamentoRolagem, usePressaoLonga } from "../ui";
 import { motor } from "../motor";
+import { assinarRelogio } from "../selos";
 import { angulosDoRelogio, buscarClima, descreverTempo, diasAte, fraseDoDia, gradeDoMes, horaDoEvento, minutosSegundos, type Bateria, type Clima, type Evento } from "../widgets";
 import { letrasDaSemana } from "../widgets";
 
 function useAgora(ms = 15_000): Date {
   const [d, setD] = useState(() => new Date());
-  useEffect(() => { const t = window.setInterval(() => setD(new Date()), ms); return () => window.clearInterval(t); }, [ms]);
+  useEffect(() => assinarRelogio(ms, () => setD(new Date())), [ms]);
   return d;
 }
 
@@ -112,7 +113,7 @@ export function AgendaVisual({ lista }: { lista: Evento[] }) {
   );
 }
 
-export const CORPO = (w: Widget) => {
+export const CORPO = (w: Widget, acoes?: { aoReligar: () => void; aoRemover: () => void }) => {
   switch (w.tipo) {
     case "relogio-digital": return <RelogioDigital />;
     case "relogio-analogico": return <RelogioAnalogico />;
@@ -125,7 +126,7 @@ export const CORPO = (w: Widget) => {
     case "frase": return <FraseWidget />;
     case "pomodoro": return <PomodoroWidget />;
     case "mundo": return <MundoWidget />;
-    case "externo": return <ExternoCorpo w={w} />;
+    case "externo": return <ExternoCorpo w={w} aoReligar={acoes?.aoReligar} aoRemover={acoes?.aoRemover} />;
     default: return <CorpoVivo tipo={w.tipo} />;
   }
 };
@@ -252,7 +253,7 @@ const GAP = 8, LINHA = 64;
 type Borda = "esq" | "dir" | "topo" | "base";
 interface Arrasto { id: string; modo: "mover" | Borda; x0: number; y0: number; dx: number; dy: number; pw: number; ph: number; original: Widget; prop: Retangulo | null }
 
-function Celula({ w, selecionado, bloqueado, arrasto, aoSelecionar, aoPressionar }: { w: Widget; selecionado: boolean; bloqueado: boolean; arrasto: Arrasto | null; aoSelecionar: () => void; aoPressionar: (e: React.PointerEvent, modo: "mover" | Borda) => void }) {
+function Celula({ w, selecionado, bloqueado, arrasto, aoSelecionar, aoPressionar, aoReligar, aoRemover }: { w: Widget; selecionado: boolean; bloqueado: boolean; arrasto: Arrasto | null; aoSelecionar: () => void; aoPressionar: (e: React.PointerEvent, modo: "mover" | Borda) => void; aoReligar: () => void; aoRemover: () => void }) {
   const longa = usePressaoLonga(() => { if (!bloqueado) aoSelecionar(); });
   const meu = arrasto && arrasto.id === w.id ? arrasto : null;
   const r: Retangulo = meu && meu.modo !== "mover" && meu.prop ? meu.prop : w;
@@ -261,7 +262,7 @@ function Celula({ w, selecionado, bloqueado, arrasto, aoSelecionar, aoPressionar
     <article className="widget" data-tipo={w.tipo} data-estilo={w.estilo} data-selecionado={selecionado} data-movendo={!!meu} data-sombra={w.sombra ? "1" : undefined}
       style={{ gridColumn: `${r.x + 1} / span ${r.w}`, gridRow: `${r.y + 1} / span ${r.h}`, transform: mover, ...(w.cantos !== undefined ? { "--cantos": `${w.cantos}px` } : {}), ...(w.espaco !== undefined ? { "--w-espaco": `${w.espaco}px` } : {}), ...(w.escala ? { "--w-escala": String(w.escala / 100) } : {}) } as React.CSSProperties} aria-label={NOMES_WIDGET[w.tipo]}
       onPointerDown={longa.onPointerDown} onPointerMove={longa.onPointerMove} onPointerUp={longa.onPointerUp} onPointerLeave={longa.onPointerLeave} onPointerCancel={longa.onPointerCancel} onContextMenu={longa.onContextMenu}>
-      {CORPO(w)}
+      {CORPO(w, { aoReligar, aoRemover })}
       {selecionado && (
         <div className="widget-edicao" onPointerDown={(e) => aoPressionar(e, "mover")}>
           {(["esq", "dir", "topo", "base"] as Borda[]).map((b) => <span key={b} className="widget-alca" data-borda={b} role="button" aria-label={`Mudar o tamanho pela borda ${{ esq: "da esquerda", dir: "da direita", topo: "de cima", base: "de baixo" }[b]}`} onPointerDown={(e) => { e.stopPropagation(); aoPressionar(e, b); }}><i /></span>)}
@@ -289,7 +290,7 @@ export function AreaWidgets({ widgets, bloqueado, aoMudar }: { widgets: Widget[]
     return () => window.removeEventListener("vspace-widget-longo", f);
   }, [widgets, bloqueado]);
   // ao editar, traz o widget para a parte de cima da tela, longe do quadro de opções
-  useEffect(() => { if (sel) window.setTimeout(() => area.current?.querySelector<HTMLElement>("[data-selecionado=true]")?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60); }, [sel]);
+  useEffect(() => { if (sel) window.setTimeout(() => area.current?.querySelector<HTMLElement>("[data-selecionado=true]")?.scrollIntoView({ block: "nearest", behavior: comportamentoRolagem() }), 60); }, [sel]);
   if (!widgets.length) return null;
 
   const proposta = (a: Arrasto): Retangulo | null => {
@@ -324,13 +325,21 @@ export function AreaWidgets({ widgets, bloqueado, aoMudar }: { widgets: Widget[]
   };
   const fantasma = arr && arr.modo === "mover" ? (() => { const p = proposta(arr); if (!p) return null; const m = moverWidget(widgets, arr.id, p.x, p.y).find((w) => w.id === arr.id); return m ?? null; })() : null;
   const passo = (campo: "w" | "h", d: number) => { if (!atual) return; const r = ajustarWidget(widgets, atual.id, { x: atual.x, y: atual.y, w: atual.w + (campo === "w" ? d : 0), h: atual.h + (campo === "h" ? d : 0) }); if (r) aoMudar(r); };
+  // widget externo sem ligação (backup de outro aparelho): cria de novo pelo provider, mantendo lugar e tamanho
+  const religar = (w: Widget) => {
+    if (!w.provider) return;
+    void motor.criarWidgetExterno(w.provider)
+      .then((r) => aoMudar(widgets.map((x) => (x.id === w.id ? { ...x, appId: r.id } : x))))
+      .catch(() => window.dispatchEvent(new CustomEvent("demo-aviso", { detail: "Não consegui religar esse widget. Veja se o app dele ainda está instalado." })));
+  };
+  const remover = (w: Widget) => { aoMudar(widgets.filter((x) => x.id !== w.id)); if (sel === w.id) setSel(null); };
 
   return (
     <>
       <div className="widgets-area" ref={area} role="region" aria-label="Widgets" style={{ gridTemplateRows: `repeat(${Math.max(1, alturaDosWidgets(widgets))}, ${LINHA}px)` }}
         onPointerMove={mexer} onPointerUp={soltar} onPointerCancel={() => setArr(null)}
         onPointerDown={(e) => { if (e.target === e.currentTarget) setSel(null); }}>
-        {widgets.map((w) => <Celula key={w.id} w={w} selecionado={w.id === sel} bloqueado={bloqueado} arrasto={arr} aoSelecionar={() => setSel(w.id)} aoPressionar={(e, m) => iniciar(e, w, m)} />)}
+        {widgets.map((w) => <Celula key={w.id} w={w} selecionado={w.id === sel} bloqueado={bloqueado} arrasto={arr} aoSelecionar={() => setSel(w.id)} aoPressionar={(e, m) => iniciar(e, w, m)} aoReligar={() => religar(w)} aoRemover={() => remover(w)} />)}
         {fantasma && <div className="widget-fantasma" aria-hidden style={{ gridColumn: `${fantasma.x + 1} / span ${fantasma.w}`, gridRow: `${fantasma.y + 1} / span ${fantasma.h}` }} />}
       </div>
       {atual && <div className="widget-reserva" data-vista={vista} aria-hidden />}

@@ -7,12 +7,16 @@ import type { Widget } from "../dados.ts";
  * (um retângulo) e, a cada quadro, conta ao Android onde ele está e qual parte está visível (cortada pela rolagem).
  * Janelas abertas e a edição escondem o widget real e deixam só a reserva.
  */
-const registro = new Map<number, HTMLElement>();
+/** Um mesmo widget pode estar na home E na miniatura do Estúdio: guarda todos os retângulos e usa o maior (a home). */
+const registro = new Map<number, Set<HTMLElement>>();
 let oculto = false;
 let laco = 0;
 let ultimo = "";
 let fimEventos: (() => void) | null = null;
 let releitura = 0;
+let sujo = true;
+let ultimoQuadro = 0;
+const marcarSujo = () => { sujo = true; };
 
 export function ocultarExternos(valor: boolean) { oculto = valor; }
 
@@ -34,12 +38,15 @@ function visivel(el: HTMLElement): DOMRect | null {
   return x2 - x1 >= 2 && y2 - y1 >= 2 ? new DOMRect(x1, y1, x2 - x1, y2 - y1) : null;
 }
 
-function quadro() {
+function quadro(agora = 0) {
   laco = requestAnimationFrame(quadro);
+  if (!sujo && agora - ultimoQuadro < 500) return;
+  sujo = false; ultimoQuadro = agora;
   const itens: ItemExterno[] = [];
   if (!oculto && !document.hidden) {
-    for (const [id, el] of registro) {
-      if (!el.isConnected) continue;
+    for (const [id, els] of registro) {
+      const el = [...els].filter((e) => e.isConnected).sort((a, b) => { const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return rb.width * rb.height - ra.width * ra.height; })[0];
+      if (!el) continue;
       const art = el.closest("article");
       // arrastando: o widget real sai e fica a reserva; só selecionado, ele continua visível (o toque atravessa para as alças)
       if (art && art.getAttribute("data-movendo") === "true") continue;
@@ -61,33 +68,39 @@ function ligar() {
   ultimo = "";
   laco = requestAnimationFrame(quadro);
   // o Android só diz que não conseguiu desenhar depois de um tempo: pergunta de novo a cada 2 s
-  releitura = window.setInterval(() => { ultimo = ""; }, 2000);
+  releitura = window.setInterval(() => { ultimo = ""; sujo = true; }, 2000);
+  window.addEventListener("scroll", marcarSujo, true);
+  window.addEventListener("resize", marcarSujo);
+  window.addEventListener("pointermove", marcarSujo, true);
   fimEventos = motor.aoEventoExterno({
     longo: (id) => window.dispatchEvent(new CustomEvent("vspace-widget-longo", { detail: id })),
-    rolar: (dy) => { const el = [...registro.values()].find((e) => e.isConnected); const r = rolador(el ?? null); if (r) r.scrollTop += dy; },
+    rolar: (dy) => { const el = [...registro.values()].flatMap((v) => [...v]).find((e) => e.isConnected); const r = rolador(el ?? null); if (r) r.scrollTop += dy; },
   });
 }
 function desligar() {
   if (!laco || registro.size) return;
   cancelAnimationFrame(laco); laco = 0;
   clearInterval(releitura);
+  window.removeEventListener("scroll", marcarSujo, true);
+  window.removeEventListener("resize", marcarSujo);
+  window.removeEventListener("pointermove", marcarSujo, true);
   fimEventos?.(); fimEventos = null;
   ultimo = "[]";
   void motor.mostrarExternos([]);
 }
 
-export function ExternoCorpo({ w }: { w: Widget }) {
+export function ExternoCorpo({ w, aoReligar, aoRemover }: { w: Widget; aoReligar?: () => void; aoRemover?: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const id = w.appId ?? -1;
   const [problema, setProblema] = useState("");
   const [pronto, setPronto] = useState(false);
   const [espera, setEspera] = useState(0);
-  // conta a espera: passando de 6 s, aparece "Tentar de novo"
+  // conta a espera: passando de 6 s, aparecem "Tentar de novo" e "Remover"
   useEffect(() => {
-    if (pronto) { setEspera(0); return; }
+    if (pronto || id < 0) { setEspera(0); return; }
     const t = window.setInterval(() => setEspera((s) => s + 1), 1000);
     return () => window.clearInterval(t);
-  }, [pronto]);
+  }, [pronto, id]);
   useEffect(() => {
     const f = (e: Event) => {
       const m = (e as CustomEvent<Record<string, string>>).detail ?? {}; const t = m[String(id)] ?? m["*"] ?? "";
@@ -100,37 +113,117 @@ export function ExternoCorpo({ w }: { w: Widget }) {
   useEffect(() => {
     const el = ref.current;
     if (!el || id < 0) return;
-    registro.set(id, el); ligar();
-    return () => { if (registro.get(id) === el) registro.delete(id); desligar(); };
+    const conjunto = registro.get(id) ?? new Set<HTMLElement>();
+    conjunto.add(el); registro.set(id, conjunto); sujo = true; ligar();
+    return () => { conjunto.delete(el); if (!conjunto.size) registro.delete(id); sujo = true; desligar(); };
   }, [id]);
+  const precisaReligar = id < 0;
+  const demorando = !pronto && !problema && !precisaReligar && espera > 6;
+  const mostrarAcoes = precisaReligar || !!problema || demorando;
   return (
-    <div ref={ref} className="externo" data-externo={id}>
+    <div ref={ref} className="externo" data-externo={id} data-aguardando={!pronto && !problema && !precisaReligar} data-problema={!!problema || precisaReligar} aria-busy={!pronto && !problema && !precisaReligar}>
       {/* com o widget já desenhado por cima, o texto de espera sai (senão aparece por trás de widgets transparentes, como a busca do Google) */}
-      {!pronto && <b className="truncate">{w.titulo ?? "Widget de app"}</b>}
-      {!pronto && <span className="widget-leve">{problema || (motor.nome === "android" ? (espera > 6 ? `O app do widget está demorando (${espera} s)…` : "Carregando o widget…") : "Aparece no aparelho (demonstração)")}</span>}
-      {!pronto && motor.nome === "android" && espera > 6 && <button type="button" className="busca-chip externo-de-novo" onClick={() => { setEspera(0); void motor.tentarWidgetDeNovo(id); }}>Tentar de novo</button>}
+      {!pronto && (
+        <>
+          <b className="truncate">{w.titulo ?? "Widget de app"}</b>
+          {!problema && !precisaReligar && <span className="externo-skeleton" aria-hidden><i /><i /><i /></span>}
+          <span className="widget-leve" role={problema || precisaReligar ? "alert" : "status"}>
+            {precisaReligar
+              ? "Perdeu a ligação com o Android (backup de outro aparelho?). Religue para voltar."
+              : problema || (motor.nome === "android" ? (demorando ? `O app do widget está demorando (${espera} s)…` : "Carregando o widget…") : "Aparece no aparelho (demonstração)")}
+          </span>
+          {mostrarAcoes && (
+            <span className="externo-acoes">
+              {precisaReligar && aoReligar && <button type="button" className="busca-chip externo-de-novo" onClick={aoReligar}>Religar widget</button>}
+              {!precisaReligar && motor.nome === "android" && <button type="button" className="busca-chip externo-de-novo" onClick={() => { setEspera(0); setProblema(""); void motor.tentarWidgetDeNovo(id); }}>Tentar de novo</button>}
+              {aoRemover && <button type="button" className="busca-chip externo-de-novo externo-remover" aria-label={`Remover ${w.titulo ?? "widget de app"}`} onClick={aoRemover}>Remover</button>}
+            </span>
+          )}
+        </>
+      )}
     </div>
   );
 }
 
-/** Prévias já pedidas (null = o app não tem prévia); pedidas poucas por vez, só quando o cartão aparece na galeria. */
-const previas = new Map<string, string | null>();
+/**
+ * Prévias da galeria com cache no aparelho (null = o app não tem prévia): imagem vale 30 dias,
+ * "sem prévia" vale 1 dia. Pedidas poucas por vez, só quando o cartão aparece, sem repetir pedido igual.
+ */
+interface PreviaGuardada { img: string | null; quando: number }
+const CHAVE_PREVIAS = "vspace.previas-widgets.v1";
+const VALIDADE_IMG = 30 * 24 * 3600 * 1000;
+const VALIDADE_SEM = 24 * 3600 * 1000;
+const previas = new Map<string, PreviaGuardada>();
+let previasLidas = false;
+let gravarPreviasTimer = 0;
+function lerPreviasGuardadas(): void {
+  if (previasLidas) return;
+  previasLidas = true;
+  try {
+    const j = JSON.parse(localStorage.getItem(CHAVE_PREVIAS) ?? "{}") as Record<string, unknown>;
+    const agora = Date.now();
+    for (const [provider, v] of Object.entries(j)) {
+      if (!/^[\w.]+\/[\w.$]+$/.test(provider) || !v || typeof v !== "object") continue;
+      const o = v as { img?: unknown; quando?: unknown };
+      const img = typeof o.img === "string" && o.img.length < 600_000 && /^[A-Za-z0-9+/=]+$/.test(o.img) ? o.img : null;
+      const quando = typeof o.quando === "number" && Number.isFinite(o.quando) ? o.quando : 0;
+      if (agora - quando < (img ? VALIDADE_IMG : VALIDADE_SEM)) previas.set(provider, { img, quando });
+    }
+  } catch { /* cache ilegível: pede de novo */ }
+}
+function gravarPrevias(): void {
+  if (gravarPreviasTimer) window.clearTimeout(gravarPreviasTimer);
+  gravarPreviasTimer = window.setTimeout(() => {
+    gravarPreviasTimer = 0;
+    try {
+      // teto de tamanho: ficam as mais recentes até ~1,5 MB de texto
+      const itens = [...previas.entries()].sort((a, b) => b[1].quando - a[1].quando);
+      const saida: Record<string, PreviaGuardada> = {};
+      let total = 0;
+      for (const [provider, v] of itens) {
+        total += provider.length + (v.img?.length ?? 0) + 32;
+        if (total > 1_500_000) break;
+        saida[provider] = v;
+      }
+      localStorage.setItem(CHAVE_PREVIAS, JSON.stringify(saida));
+    } catch { /* sem espaço: o cache em memória continua valendo nesta abertura */ }
+  }, 400);
+}
+function previaGuardada(provider: string): string | null | undefined {
+  lerPreviasGuardadas();
+  const v = previas.get(provider);
+  if (!v) return undefined;
+  if (Date.now() - v.quando >= (v.img ? VALIDADE_IMG : VALIDADE_SEM)) { previas.delete(provider); return undefined; }
+  return v.img;
+}
 const fila: (() => void)[] = [];
+const pedidos = new Map<string, Promise<string | null>>();
 let ativas = 0;
 function pedirPrevia(provider: string): Promise<string | null> {
-  return new Promise((ok) => {
+  const guardada = previaGuardada(provider);
+  if (guardada !== undefined) return Promise.resolve(guardada);
+  const emCurso = pedidos.get(provider);
+  if (emCurso) return emCurso;
+  const pedido = new Promise<string | null>((ok) => {
     const rodar = () => {
       ativas++;
-      void motor.previaExterna(provider).then((p) => { previas.set(provider, p ?? null); ok(p ?? null); }).finally(() => { ativas--; fila.shift()?.(); });
+      void motor.previaExterna(provider).then((p) => {
+        const img = p ?? null;
+        previas.set(provider, { img, quando: Date.now() });
+        gravarPrevias();
+        ok(img);
+      }).finally(() => { ativas--; pedidos.delete(provider); fila.shift()?.(); });
     };
     if (ativas < 2) rodar(); else fila.push(rodar);
   });
+  pedidos.set(provider, pedido);
+  return pedido;
 }
 
 /** Prévia do widget na galeria. Sem imagem do app, mostra um cartão com a letra do app e o tamanho, nunca um espaço vazio. */
 export function PreviaExterna({ info }: { info: ExternoInfo }) {
   const caixa = useRef<HTMLDivElement>(null);
-  const [img, setImg] = useState<string | null | undefined>(info.previa ?? previas.get(info.provider));
+  const [img, setImg] = useState<string | null | undefined>(info.previa ?? previaGuardada(info.provider));
   useEffect(() => {
     if (img !== undefined) return;
     const el = caixa.current; if (!el) return;

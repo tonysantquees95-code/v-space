@@ -46,6 +46,18 @@ export const AJUSTES: Ajuste[] = [
   { titulo: "Launcher padrão", onde: "Configurações · Launcher", destino: "config/padrao", chaves: "padrao launcher inicio voltar anterior" },
   { titulo: "Procurar atualização", onde: "Configurações · Sobre", destino: "config/sobre", chaves: "atualizar atualizacao versao nova" },
   { titulo: "Sobre o V-Space", onde: "Configurações · Sobre", destino: "config/sobre", chaves: "sobre termos apresentacao tour ajuda" },
+  { titulo: "Fundo e cenas", onde: "Visual · Fundo", destino: "visual/fundo", chaves: "fundo cena cenas papel visual" },
+  { titulo: "Estilos, fontes e cores do relógio", onde: "Visual · Relógio", destino: "visual/relogio", chaves: "relogio estilos fontes cor destaque segundos 24 horas tamanho led pontos cartoes anel extenso analogico romano" },
+  { titulo: "Ilha no alto da tela", onde: "Visual · Ilha", destino: "visual/ilha", chaves: "ilha musica notificacoes corrida entrega carinha barra preta sobrepor" },
+  { titulo: "Luz do dia no papel", onde: "Papel de parede · Luz do dia", destino: "papel/luz", chaves: "luz dia sol papel parede" },
+  { titulo: "Papéis favoritos", onde: "Papel de parede · Favoritos", destino: "papel/favoritos", chaves: "favoritos papel parede guardar" },
+  { titulo: "Fontes do papel e aplicar no Android", onde: "Papel de parede · Fontes", destino: "papel/fontes", chaves: "fontes galeria aplicar android bloqueio papel" },
+  { titulo: "Papel diário", onde: "Papel de parede · Geral", destino: "papel/geral", chaves: "papel diario trocar dia geral" },
+  { titulo: "Selos e ponto em app novo", onde: "Aplicativos · Geral", destino: "apps/geral", chaves: "selos notificacao ponto novo apps geral" },
+  { titulo: "Acessibilidade: fonte, movimento e contraste", onde: "Configurações · Acessibilidade", destino: "config/acessibilidade", chaves: "acessibilidade fonte grande texto movimento reduzido animacao contraste papel claro talkback" },
+  { titulo: "Rótulos do trilho de categorias", onde: "Configurações · Geral", destino: "config/geral", chaves: "trilho rotulos nomes categorias barra lateral embaixo ativa" },
+  { titulo: "Padrão recomendado", onde: "Configurações · Geral", destino: "config/geral", chaves: "padrao recomendado opinativo pronto organizar jeito usar" },
+  { titulo: "Dicas de gestos", onde: "Configurações · Gestos", destino: "config/gestos", chaves: "dicas gestos ajuda primeira vez mostrar de novo" },
 ];
 
 /** 3 = o texto começa com a busca; 2 = alguma palavra começa; 1 = contém; 0 = não casa. */
@@ -65,9 +77,18 @@ export function buscarApps(apps: AppInfo[], q: string, recentes: string[] = []):
 }
 
 export function buscarAjustes(q: string): Ajuste[] {
-  const b = normalizar(q);
-  if (!b) return [];
-  return AJUSTES.map((a) => ({ a, p: Math.max(pontuar(a.titulo, q) * 2, pontuar(a.onde, q), a.chaves.split(" ").some((c) => c.startsWith(b)) ? 1 : 0) })).filter((x) => x.p > 0).sort((x, y) => y.p - x.p).map((x) => x.a);
+  const termos = normalizar(q).split(/\s+/).filter(Boolean);
+  if (!termos.length) return [];
+  const pontos = (a: Ajuste): number => {
+    let total = 0;
+    for (const termo of termos) {
+      const p = Math.max(pontuar(a.titulo, termo) * 2, pontuar(a.onde, termo), a.chaves.split(" ").some((c) => c.startsWith(termo)) ? 1 : 0);
+      if (!p) return 0;
+      total += p;
+    }
+    return total;
+  };
+  return AJUSTES.map((a) => ({ a, p: pontos(a) })).filter((x) => x.p > 0).sort((x, y) => y.p - x.p).map((x) => x.a);
 }
 
 export interface LinkWeb { id: string; nome: string; url: string }

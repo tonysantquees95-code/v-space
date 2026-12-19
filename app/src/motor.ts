@@ -14,6 +14,8 @@ export interface ExternoInfo { provider: string; pacote: string; app: string; no
 export interface ItemExterno { id: number; x: number; y: number; w: number; h: number; cx: number; cy: number; cw: number; ch: number; ed?: boolean }
 export interface Contato { nome: string; numero: string }
 export interface EventosExternos { longo: (id: number) => void; rolar: (dy: number) => void }
+/** Resultado da conferência de um widget externo: ok, religado com número novo, precisa da permissão/configuração, ou o app sumiu. */
+export interface ResultadoExterno { estado: "ok" | "religado" | "precisa-permissao" | "precisa-configurar" | "ausente"; appId?: number }
 import { motorDemo } from "./demo";
 
 export interface Motor {
@@ -53,6 +55,8 @@ export interface Motor {
   /** Prévia (PNG em base64) de um widget de outro app, pedida só quando o cartão aparece. */
   previaExterna(provider: string): Promise<string | undefined>;
   tentarWidgetDeNovo(id: number): Promise<void>;
+  /** Confere os widgets externos guardados, religa os inválidos (backup de outro aparelho) e apaga números órfãos do host. */
+  reconciliarExternos(itens: { provider: string; appId: number }[], protegidos?: number[]): Promise<ResultadoExterno[]>;
   aoEventoExterno(ev: EventosExternos): () => void;
   selos(): Promise<Record<string, number>>;
   avisos(): Promise<AvisoDoAparelho[]>;
@@ -76,6 +80,7 @@ interface PluginWidgets {
   mostrar(o: { itens: ItemExterno[] }): Promise<{ estados?: Record<string, string> }>;
   previa(o: { provider: string }): Promise<{ previa?: string }>;
   tentarDeNovo(o: { id: number }): Promise<void>;
+  reconciliar(o: { itens: { provider: string; appId: number }[]; protegidos: number[] }): Promise<{ resultados: ResultadoExterno[] }>;
   addListener(evento: "widgetLongo", cb: (o: { id: number }) => void): Promise<{ remove: () => Promise<void> }>;
   addListener(evento: "widgetRolar", cb: (o: { dy: number }) => void): Promise<{ remove: () => Promise<void> }>;
 }
@@ -205,6 +210,16 @@ function criarAndroid(): Motor {
     mostrarExternos: async (itens) => { try { return (await w.mostrar({ itens })).estados ?? {}; } catch (e) { return { "*": e instanceof Error ? e.message : "Falhou" }; } },
     previaExterna: async (provider) => { try { const p = (await w.previa({ provider })).previa; return typeof p === "string" && p.length < 600_000 ? p : undefined; } catch { return undefined; } },
     tentarWidgetDeNovo: async (id) => { try { await w.tentarDeNovo({ id }); } catch { /* sem efeito */ } },
+    reconciliarExternos: async (itens, protegidos = []) => {
+      try {
+        const r = (await w.reconciliar({ itens, protegidos })).resultados ?? [];
+        return itens.map((_, i) => {
+          const x = r[i];
+          const estado = x && ["ok", "religado", "precisa-permissao", "precisa-configurar", "ausente"].includes(x.estado) ? x.estado : "precisa-permissao";
+          return { estado, appId: typeof x?.appId === "number" && Number.isInteger(x.appId) && x.appId >= 0 ? x.appId : undefined };
+        });
+      } catch { return itens.map(() => ({ estado: "precisa-permissao" as const })); }
+    },
     aoEventoExterno: (ev) => {
       const fins: (() => Promise<void>)[] = []; let parou = false;
       void w.addListener("widgetLongo", (o) => ev.longo(o.id)).then((h) => { if (parou) void h.remove(); else fins.push(h.remove); });
