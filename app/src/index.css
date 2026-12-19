@@ -997,3 +997,43 @@ html[data-movimento="reduzido"] *, html[data-movimento="reduzido"] *::before, ht
   .widget-reserva[data-vista="raiz"] { height: 292px; }
 }
 .orbe-painel { max-height: calc(100dvh - 24px); overflow-y: auto; }
+
+/* --- Orbit direcional + trilho fininho com onda (2026-12-19) --- */
+.orbe-item { transition: transform .16s ease, background .16s ease, border-color .16s ease, box-shadow .16s ease; }
+.orbe-item.destaque { transform: translate(-50%, -50%) scale(1.22); background: color-mix(in srgb, var(--color-neon, #7c5cff) 42%, rgba(10,14,26,.9)); border-color: var(--color-neon, #7c5cff); box-shadow: 0 0 0 2px var(--color-neon, #7c5cff), 0 14px 34px rgba(0,0,0,.5); z-index: 3; }
+.orbe-raio { position: absolute; height: 3px; border-radius: 999px; transform-origin: 0 50%; background: linear-gradient(90deg, transparent, var(--color-neon, #7c5cff)); opacity: .85; pointer-events: none; }
+.orbe-dpad { width: 92px; height: 92px; border-radius: 28px; }
+.orbe-dpad-seta { position: absolute; display: grid; place-items: center; color: #ffffffd9; }
+.orbe-dpad-seta.cima { top: 5px; left: 50%; transform: translateX(-50%) rotate(-90deg); }
+.orbe-dpad-seta.baixo { bottom: 5px; left: 50%; transform: translateX(-50%) rotate(90deg); }
+.orbe-dpad-seta.esquerda { left: 5px; top: 50%; transform: translateY(-50%) rotate(180deg); }
+.orbe-dpad-seta.direita { right: 5px; top: 50%; transform: translateY(-50%); }
+.orbe-dpad-meio { width: 26px; height: 26px; border-radius: 999px; background: color-mix(in srgb, var(--color-neon, #7c5cff) 55%, transparent); border: 1.5px solid var(--color-neon, #7c5cff); }
+.orbe-dica { position: absolute; transform: translate(-50%, -50%); max-width: calc(100vw - 32px); padding: 8px 16px; border-radius: 999px; background: rgba(10,14,26,.88); border: 1px solid rgba(255,255,255,.24); backdrop-filter: blur(12px); color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+.orbe-modelo-desenho[data-modelo="direcional"] { border-radius: 12px; }
+.orbe-modelo-desenho[data-modelo="direcional"] i:nth-child(1) { left: 50%; top: 3px; transform: translateX(-50%); }
+.orbe-modelo-desenho[data-modelo="direcional"] i:nth-child(2) { right: 3px; top: 50%; transform: translateY(-50%); }
+.orbe-modelo-desenho[data-modelo="direcional"] i:nth-child(3) { left: 50%; bottom: 3px; transform: translateX(-50%); }
+.orbe-modelo-desenho[data-modelo="direcional"] i:nth-child(4) { left: 3px; top: 50%; transform: translateY(-50%); }
+.orbe-modelo-desenho[data-modelo="direcional"] i:nth-child(5) { left: 50%; top: 50%; width: 11px; height: 11px; border-radius: 4px; transform: translate(-50%, -50%); background: var(--color-neon, #7c5cff); }
+
+/* trilho: só ícone, barra fininha; segurar cresce e ondula onde está o dedo */
+.lado { width: 46px; right: 6px; }
+.lado .trilho { align-self: flex-end; width: 44px; padding: 6px 2px; gap: 4px; border-radius: 24px; touch-action: none; transition: width .22s ease, background .22s ease; }
+.lado .trilho-item { width: 38px; height: 44px; min-height: 44px; padding: 0; border-radius: 999px; transition: transform .18s ease, background .15s ease, border-color .15s ease; will-change: transform; }
+.lado .trilho.trilho-onda { width: 68px; background: rgba(10,14,26,.78); }
+.trilho-item.foco { background: var(--color-neon, #7c5cff); border-color: var(--color-neon, #7c5cff); color: #10141c; box-shadow: 0 10px 26px rgba(0,0,0,.45); }
+.trilho-nome { position: fixed; right: 86px; transform: translateY(-50%); padding: 8px 14px; border-radius: 999px; background: rgba(10,14,26,.92); border: 1px solid rgba(255,255,255,.26); backdrop-filter: blur(12px); color: #fff; font-size: 15px; font-weight: 700; white-space: nowrap; pointer-events: none; z-index: 40; box-shadow: 0 12px 30px rgba(0,0,0,.5); }
+.cat-area[data-trilho="inferior"] .lado .trilho { width: 100%; padding: 4px 6px; }
+.cat-area[data-trilho="inferior"] .lado .trilho.trilho-onda { padding-top: 14px; padding-bottom: 14px; }
+.cat-area[data-trilho="inferior"] .lado .trilho-item { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
+.cat-area[data-trilho="inferior"] .trilho-nome { right: auto; bottom: 76px; top: auto; transform: translateX(-50%); }
+.cat-area[data-trilho="lateral"] .cat-corpo { padding-right: 58px; }
+
+/* trocar de pasta abre com movimento */
+@keyframes cat-abre { from { opacity: 0; transform: translateX(18px) scale(.985); } to { opacity: 1; transform: none; } }
+.cat-abre { animation: cat-abre .28s cubic-bezier(.2,.9,.25,1); }
+
+/* lado direito ocupa a altura toda: o trilho não encolhe ao crescer na onda */
+.cat-area[data-trilho="lateral"] .lado { top: 0; bottom: 6px; max-height: none; }
+.cat-area[data-trilho="lateral"] .lado .trilho { flex: 1 1 auto; min-height: 0; }

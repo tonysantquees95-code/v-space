@@ -23,6 +23,7 @@ const grande = JSON.stringify({ ...JSON.parse(banco()), tema: { ...JSON.parse(ba
 const redondo = JSON.stringify({ ...JSON.parse(banco()), tema: { ...JSON.parse(banco()).tema, forma: "circulo", rotulos: false, gaveta: "grade", fundo: "neon", cor: "#fb923c", cor2: "#f43f5e", fundoCor: "#14080a" } });
 
 const FAVS = ["com.google.android.dialer", "com.google.android.apps.messaging", "com.android.chrome", "tech.vetorial.vindex", "com.tonimarques.sextafeira", "demo.email", "demo.fotos"];
+const orbeDirecional = (extra = {}) => JSON.stringify({ ...JSON.parse(cats()), orbe: { ligado: true, espera: 350, modelo: "direcional", atalhos: ["menu", "pesquisa", "gaveta", "widgets", "estudio", "configuracoes"] }, ...extra });
 const cats = (extra = {}) => JSON.stringify({ ...JSON.parse(banco()), modo: "categorias", favoritos: FAVS, widgets: [{ id: "w1", tipo: "relogio-digital" }, { id: "w2", tipo: "bateria" }], ...extra });
 // segurar o vazio abre o orbe; o menu antigo está no botão Menu
 const abrirMenuVazio = async (p, onde) => { await p.locator(onde).first().click({ button: "right", position: { x: 6, y: 6 } }); await p.getByRole("button", { name: "Menu", exact: true }).click(); };
@@ -57,6 +58,7 @@ export default {
     semConta: { "vhome.tour": "1", "vhome.termos": TERMOS, "vhome.novidades.vistas": "9999", "vhome.permissoes": "3", "vspace.dicas.v1": DICAS_VISTAS, "vhome.banco": cats() },
     dicas: { ...base, "vspace.dicas.v1": "[]", "vhome.banco": cats() },
     trilhoRotulos: { ...base, "vhome.banco": cats({ trilhoRotulos: "sempre" }) },
+    orbeDirecional: { ...base, "vhome.banco": orbeDirecional() },
     externoPendente: { ...base, "vhome.banco": cats({ widgets: [
       { id: "x1", tipo: "externo", x: 0, y: 0, w: 4, h: 2, estilo: "vidro", provider: "com.google.android.calendar/Mes", appId: 101, titulo: "Agenda: Visualização por mês" },
       { id: "x2", tipo: "externo", x: 0, y: 2, w: 4, h: 2, estilo: "vidro", provider: "com.exemplo.sumiu/Widget", appId: -1, titulo: "App sumido: Widget" }] }) },
@@ -133,13 +135,13 @@ export default {
     ["estudio-papel", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Papel de parede"); }],
     ["estudio-papel-pronto", "completo", async (p) => {
       await abrirEstudio(p); await aba(p, "Papel de parede");
-      await p.getByRole("button", { name: "Papel Oceano" }).click(); await aba(p, "Editor"); await p.getByRole("slider", { name: "Desfoque" }).waitFor();
+      await p.getByRole("button", { name: "Papel Oceano" }).click(); await aba(p, "Editor do papel"); await p.getByRole("slider", { name: "Desfoque" }).waitFor();
       await p.getByRole("slider", { name: "Desfoque" }).fill("8"); await p.waitForTimeout(250);
     }],
     ["estudio-papel-luz", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Papel de parede"); await aba(p, "Luz do dia"); await p.getByRole("group", { name: "Luz do dia" }).waitFor(); }],
-    ["estudio-papel-favoritos", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Papel de parede"); await p.getByRole("button", { name: "Papel Oceano" }).click(); await aba(p, "Favoritos"); await p.getByRole("button", { name: "Guardar o papel atual" }).click(); await p.getByRole("button", { name: "Usar favorito 1" }).waitFor(); }],
-    ["estudio-papel-fontes", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Papel de parede"); await aba(p, "Fontes"); await p.getByText("Aplicar no Android").waitFor(); }],
-    ["estudio-papel-geral", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Papel de parede"); await aba(p, "Geral"); await p.getByRole("switch", { name: "Papel de parede diário" }).waitFor(); }],
+    ["estudio-papel-favoritos", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Papel de parede"); await p.getByRole("button", { name: "Papel Oceano" }).click(); await aba(p, "Favoritos do papel"); await p.getByRole("button", { name: "Guardar o papel atual" }).click(); await p.getByRole("button", { name: "Usar favorito 1" }).waitFor(); }],
+    ["estudio-papel-fontes", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Papel de parede"); await aba(p, "Fontes do papel"); await p.getByText("Aplicar no Android").waitFor(); }],
+    ["estudio-papel-geral", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Papel de parede"); await aba(p, "Papel diário"); await p.getByRole("switch", { name: "Papel de parede diário" }).waitFor(); }],
     ["estudio-apps-disposicao", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Aplicativos"); await p.getByText("Ordem dos apps").waitFor(); }],
     ["estudio-apps-geral", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Aplicativos"); await aba(p, "Geral"); await p.getByRole("switch", { name: "Apps novos" }).waitFor(); }],
     ["estudio-apps-icones", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Aplicativos"); await aba(p, "Ícones"); await p.getByText("Ícone de cada app").waitFor(); }],
@@ -218,6 +220,40 @@ export default {
     ["estudio-relogio-segundos", "relogioSegundos", async (p) => { await abrirEstudio(p); await aba(p, "Relógio"); await p.getByText("Sombra longa").waitFor(); const ruins = await p.evaluate(() => [...document.querySelectorAll(".visual-carta")].filter((c) => c.scrollWidth > c.clientWidth + 2).map((c) => c.textContent.trim())); if (ruins.length) throw new Error("cartão do relógio estourando: " + ruins.join(", ")); }],
     ["relogio-segundos-inicio", "relogioSegundos", livre],
     ["saudacao-madrugada", "catalogoInfo", async (p) => { await p.getByText("Boa madrugada").waitFor(); const r = await p.evaluate(() => { const e = document.querySelector(".saud-oi"); return e ? { estourou: e.scrollWidth > e.clientWidth + 2 } : null; }); if (!r || r.estourou) throw new Error("Boa madrugada estourou do widget"); }],
+    ["orbe-direcional", "orbeDirecional", async (p) => {
+      await p.locator(".cat-corpo").click({ button: "right", position: { x: 6, y: 6 } });
+      await p.locator(".orbe[data-modelo='direcional']").waitFor();
+      const centro = await p.locator(".orbe-dpad").boundingBox();
+      const alvo = await p.locator(".orbe-item[data-acao='estudio']").boundingBox();
+      await p.mouse.move(centro.x + centro.width / 2, centro.y + centro.height / 2);
+      await p.mouse.down();
+      await p.mouse.move(alvo.x + alvo.width / 2, alvo.y + alvo.height / 2, { steps: 12 });
+      await p.locator(".orbe-item.destaque[data-acao='estudio']").waitFor();
+      await p.waitForTimeout(250);
+    }],
+    ["orbe-direcional-estudio", "orbeDirecional", async (p) => {
+      await p.locator(".cat-corpo").click({ button: "right", position: { x: 6, y: 6 } });
+      await p.locator(".orbe[data-modelo='direcional']").waitFor();
+      const centro = await p.locator(".orbe-dpad").boundingBox();
+      const alvo = await p.locator(".orbe-item[data-acao='estudio']").boundingBox();
+      await p.mouse.move(centro.x + centro.width / 2, centro.y + centro.height / 2);
+      await p.mouse.down();
+      await p.mouse.move(alvo.x + alvo.width / 2, alvo.y + alvo.height / 2, { steps: 12 });
+      await p.mouse.up();
+      await p.getByRole("dialog", { name: "Estúdio" }).waitFor();
+    }],
+    ["trilho-onda", "categorias", async (p) => {
+      const itens = p.locator(".trilho-item");
+      const caixa = await itens.nth(2).boundingBox();
+      await p.mouse.move(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2);
+      await p.mouse.down();
+      await p.waitForTimeout(450);
+      const alvo = await itens.nth(4).boundingBox();
+      await p.mouse.move(alvo.x + alvo.width / 2, alvo.y + alvo.height / 2, { steps: 14 });
+      await p.locator(".trilho-nome").waitFor();
+      await p.waitForTimeout(250);
+    }],
+    ["estudio-visual-papel", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Papel de parede"); await p.getByRole("button", { name: "Papel Oceano" }).waitFor(); }],
     ["orbe-menu", "categorias", async (p) => { await abrirMenuVazio(p, ".cat-corpo"); await p.waitForTimeout(300); }],
     ["barra-embaixo", "barraEmbaixo", livre],
     ["ilha-aberta", "categorias", async (p) => { await p.locator(".ilha-topo").click(); await p.getByRole("button", { name: /^Dispensar/ }).first().waitFor(); }],
@@ -260,7 +296,7 @@ export default {
     ["estudio-busca", "categorias", async (p) => { await abrirEstudio(p); await p.getByLabel("Buscar no Estúdio").fill("fonte grande"); await p.getByRole("button", { name: /Acessibilidade: fonte/ }).waitFor(); }],
     ["estudio-acessibilidade", "categorias", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Acessibilidade"); await p.getByText("Tamanho da fonte").waitFor(); }],
     ["estudio-padrao-recomendado", "categorias", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Geral"); await p.getByRole("button", { name: "Aplicar o padrão recomendado" }).waitFor(); }],
-    ["categorias-trilho-rotulos", "trilhoRotulos", async (p) => { await p.locator(".trilho[data-rotulos='sempre'] .trilho-rotulo").first().waitFor(); }],
+    ["categorias-trilho-rotulos", "trilhoRotulos", async (p) => { await p.locator(".trilho-item").first().waitFor(); if (await p.locator(".trilho-rotulo").count()) throw new Error("trilho ainda mostra nomes"); }],
     ["dicas-gestos", "dicas", async (p) => { await p.getByRole("button", { name: "Entendi", exact: true }).waitFor(); }],
     ["widget-externo-aguardando-erro", "externoPendente", async (p) => { await p.getByRole("button", { name: "Religar widget" }).waitFor(); await p.getByText(/Aparece no aparelho|Carregando o widget/).first().waitFor(); }],
     ["estudio-conta", "categorias", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Conta"); await p.getByText("demo@vetorial.tech").waitFor(); }],

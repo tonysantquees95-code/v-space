@@ -34,11 +34,11 @@ export const GESTOS_PADRAO: Gestos = { baixo: "nada", duplo: "nada", doisCima: "
 /** Orbe (Orbit): atalhos que abrem ao segurar um espaço vazio. Menu e Configurações sempre entram. */
 export const ACOES_ORBE = ["menu", "gaveta", "pesquisa", "widgets", "papel", "estudio", "configuracoes", "organizar", "bloquear", "seguro"] as const;
 export type AcaoOrbe = (typeof ACOES_ORBE)[number];
-export const MODELOS_ORBE = ["roda", "leque", "lista", "grade"] as const;
+export const MODELOS_ORBE = ["direcional", "roda", "leque", "lista", "grade"] as const;
 export type ModeloOrbe = (typeof MODELOS_ORBE)[number];
 export const MIN_ORBE = 4, MAX_ORBE = 9;
 export interface Orbe { ligado: boolean; espera: 1000 | 2000; modelo: ModeloOrbe; atalhos: AcaoOrbe[] }
-export const orbePadrao = (): Orbe => ({ ligado: true, espera: 1000, modelo: "roda", atalhos: ["menu", "pesquisa", "gaveta", "widgets", "papel", "estudio", "configuracoes"] });
+export const orbePadrao = (): Orbe => ({ ligado: true, espera: 1000, modelo: "roda", atalhos: ["menu", "pesquisa", "gaveta", "widgets", "estudio", "configuracoes"] });
 export function limparOrbe(x: unknown): Orbe {
   const p = orbePadrao();
   if (!x || typeof x !== "object") return p;
@@ -49,6 +49,14 @@ export function limparOrbe(x: unknown): Orbe {
   for (const fixa of ["menu", "configuracoes"] as AcaoOrbe[]) if (!atalhos.includes(fixa)) atalhos = [...atalhos.slice(0, MAX_ORBE - 1), fixa];
   const modelo = (MODELOS_ORBE as readonly unknown[]).includes(o.modelo) ? (o.modelo as ModeloOrbe) : p.modelo;
   return { ligado: o.ligado !== false, espera: o.espera === 2000 ? 2000 : 1000, modelo, atalhos: atalhos.length < MIN_ORBE ? p.atalhos : atalhos };
+}
+/** Direcional: a ação na direção do arrasto (mesmos ângulos da Roda, primeira opção no alto).
+ *  Arrasto curto (perto do centro) não escolhe nada: soltar ali mantém o Orbit aberto. */
+export function acaoNaDirecao(atalhos: readonly AcaoOrbe[], dx: number, dy: number, minimo = 44): AcaoOrbe | null {
+  if (!atalhos.length || Math.hypot(dx, dy) < minimo) return null;
+  const volta = Math.PI * 2;
+  const angulo = ((Math.atan2(dy, dx) + Math.PI / 2) % volta + volta) % volta;
+  return atalhos[Math.round((angulo / volta) * atalhos.length) % atalhos.length]!;
 }
 export type Trilho = "lateral" | "inferior";
 export type TrilhoRotulos = "sempre" | "ativa" | "nunca";

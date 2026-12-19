@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import type { AcaoOrbe, ModeloOrbe } from "../dados.ts";
+import { useEffect, useRef, useState } from "react";
+import { acaoNaDirecao, type AcaoOrbe, type ModeloOrbe } from "../dados.ts";
 import { Icone, type NomeIcone } from "../icones";
 
 export const ORBE_NOMES: Record<AcaoOrbe, { nome: string; icone: NomeIcone }> = {
@@ -9,6 +9,7 @@ export const ORBE_NOMES: Record<AcaoOrbe, { nome: string; icone: NomeIcone }> = 
   organizar: { nome: "Organizar", icone: "brilho" }, bloquear: { nome: "Travar", icone: "cadeado" }, seguro: { nome: "Seguro", icone: "escudo" },
 };
 export const MODELOS_ORBE_NOMES: Record<ModeloOrbe, { nome: string; texto: string }> = {
+  direcional: { nome: "Direcional", texto: "Segure, arraste para a direção e solte" },
   roda: { nome: "Roda", texto: "Círculo em volta do dedo" },
   leque: { nome: "Leque", texto: "Arco aberto para cima" },
   lista: { nome: "Lista", texto: "Cartão com nomes por extenso" },
@@ -25,8 +26,43 @@ export function Orbe({ x, y, modelo, atalhos, aoEscolher, aoFechar }: { x: numbe
   const raio = Math.min(raioBase, Math.max(72, Math.min(tela.l, tela.a - 80) / 2 - BOTAO / 2 - 8));
   const cx = dentro(x, tela.l, raio + BOTAO / 2 + 8), cy = dentro(y, tela.a, raio + BOTAO / 2 + 40);
   const fechar = (e: React.MouseEvent) => { if (e.target === e.currentTarget) aoFechar(); };
+  // Direcional: o dedo que segurou continua na tela quando o Orbit abre. Arrastar aponta
+  // (destaca a opção naquela direção) e soltar longe do centro entra; soltar no centro
+  // mantém aberto para tocar ou arrastar de novo. Toque simples numa opção também entra.
+  const direcional = modelo === "direcional";
+  const [destaque, setDestaque] = useState<AcaoOrbe | null>(null);
+  const [vetor, setVetor] = useState<{ dx: number; dy: number } | null>(null);
+  const escolhido = useRef(false);
+  const escolher = (a: AcaoOrbe) => { if (escolhido.current) return; escolhido.current = true; aoEscolher(a); };
+  useEffect(() => {
+    if (!direcional) return;
+    let ativo = true; // o dedo do aperto longo ainda está na tela
+    let moveu = false; // soltar sem arrastar (ou o clique que abriu) mantém o Orbit aberto
+    const mover = (e: PointerEvent) => {
+      if (!ativo) return;
+      if (Math.hypot(e.clientX - x, e.clientY - y) > 12) moveu = true;
+      const dx = e.clientX - cx, dy = e.clientY - cy;
+      setVetor(Math.hypot(dx, dy) >= 28 ? { dx, dy } : null);
+      setDestaque(acaoNaDirecao(atalhos, dx, dy, 28));
+    };
+    const soltar = (e: PointerEvent) => {
+      if (!ativo) return;
+      ativo = false;
+      if (!moveu) return;
+      const a = acaoNaDirecao(atalhos, e.clientX - cx, e.clientY - cy);
+      setDestaque(null); setVetor(null);
+      if (a) escolher(a);
+    };
+    const apertar = () => { ativo = true; moveu = false; };
+    window.addEventListener("pointerdown", apertar);
+    window.addEventListener("pointermove", mover);
+    window.addEventListener("pointerup", soltar);
+    window.addEventListener("pointercancel", soltar);
+    return () => { window.removeEventListener("pointerdown", apertar); window.removeEventListener("pointermove", mover); window.removeEventListener("pointerup", soltar); window.removeEventListener("pointercancel", soltar); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [direcional, cx, cy, atalhos]);
   const item = (a: AcaoOrbe, estilo?: React.CSSProperties) => (
-    <button key={a} type="button" className="orbe-item" data-acao={a} style={estilo} onClick={() => aoEscolher(a)}>
+    <button key={a} type="button" className={`orbe-item${direcional && destaque === a ? " destaque" : ""}`} data-acao={a} style={estilo} onClick={() => escolher(a)}>
       <Icone nome={ORBE_NOMES[a].icone} tam={24} /><span>{ORBE_NOMES[a].nome}</span>
     </button>
   );
@@ -43,7 +79,7 @@ export function Orbe({ x, y, modelo, atalhos, aoEscolher, aoFechar }: { x: numbe
             <button type="button" className="orbe-fechar" aria-label="Fechar atalhos" onClick={aoFechar}><Icone nome="fechar" tam={20} /></button></div>
           <div className={modelo === "lista" ? "orbe-lista" : "orbe-grade"}>
             {atalhos.map((a) => modelo === "lista" ? (
-              <button key={a} type="button" className="orbe-linha" data-acao={a} onClick={() => aoEscolher(a)}>
+              <button key={a} type="button" className="orbe-linha" data-acao={a} onClick={() => escolher(a)}>
                 <span className="orbe-linha-icone"><Icone nome={ORBE_NOMES[a].icone} tam={22} /></span>
                 <span>{ORBE_NOMES[a].nome}</span><Icone nome="seta" tam={16} />
               </button>
@@ -58,7 +94,19 @@ export function Orbe({ x, y, modelo, atalhos, aoEscolher, aoFechar }: { x: numbe
   return (
     <div className="orbe" data-modelo={modelo} role="dialog" aria-modal="true" aria-label="Atalhos do Orbit" style={{ "--orbe-botao": `${atalhos.length > 7 ? 54 : 62}px` } as React.CSSProperties} onClick={fechar} onContextMenu={(e) => e.preventDefault()}>
       <span className="orbe-anel" aria-hidden style={{ left: cx, top: cy, width: raio * 2, height: raio * 2 }} />
-      <button type="button" className="orbe-centro" style={{ left: cx, top: cy }} aria-label="Fechar atalhos" onClick={aoFechar}><Icone nome="fechar" tam={22} /><span>Fechar</span></button>
+      {direcional && vetor && <span className="orbe-raio" aria-hidden style={{ left: cx, top: cy, width: raio, transform: `rotate(${Math.atan2(vetor.dy, vetor.dx)}rad)` }} />}
+      {direcional ? (
+        <button type="button" className="orbe-centro orbe-dpad" style={{ left: cx, top: cy }} aria-label="Fechar atalhos" onClick={aoFechar}>
+          <span className="orbe-dpad-seta cima" aria-hidden><Icone nome="seta" tam={16} /></span>
+          <span className="orbe-dpad-seta direita" aria-hidden><Icone nome="seta" tam={16} /></span>
+          <span className="orbe-dpad-seta baixo" aria-hidden><Icone nome="seta" tam={16} /></span>
+          <span className="orbe-dpad-seta esquerda" aria-hidden><Icone nome="seta" tam={16} /></span>
+          <span className="orbe-dpad-meio" aria-hidden />
+        </button>
+      ) : (
+        <button type="button" className="orbe-centro" style={{ left: cx, top: cy }} aria-label="Fechar atalhos" onClick={aoFechar}><Icone nome="fechar" tam={22} /><span>Fechar</span></button>
+      )}
+      {direcional && <span className="orbe-dica" style={{ left: cx, top: Math.min(tela.a - 28, cy + raio + 58) }}>{destaque ? ORBE_NOMES[destaque].nome : "Arraste para uma direção e solte"}</span>}
       {atalhos.map((a, i) => {
         const g = leque
           ? Math.PI + (atalhos.length === 1 ? Math.PI / 2 : (i / (atalhos.length - 1)) * Math.PI)
