@@ -985,3 +985,14 @@ html[data-movimento="reduzido"] *, html[data-movimento="reduzido"] *::before, ht
 .hora .sg, .rel-amostra .sg { font-size: max(10px, .42em); }
 .orbe-item[data-acao="configuracoes"] span { font-size: 9.5px; letter-spacing: -.05em; transform: scaleX(.9); max-width: 68px; }
 .hora-num.empilhado .sg { font-size: max(.4em, 10px); }
+
+/* Saudação cabe em tela pequena mesmo de madrugada (C-013) */
+.widget-corpo.saud { container-type: inline-size; min-width: 0; }
+.saud-oi { font-size: clamp(20px, 11cqw, 2.2rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.widget-corpo.saud .widget-leve { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+@media (max-height: 640px) {
+  .widget-acoes-dica { display: none; }
+  .acao-cartao.destaque { min-height: 60px; }
+  .acao-cartao:not(.destaque) { min-height: 50px; }
+  .widget-reserva[data-vista="raiz"] { height: 292px; }
+}

@@ -17,7 +17,7 @@ import { Conta } from "./telas/Conta";
 import { Busca } from "./telas/Busca";
 import { guardarAppRecente } from "./busca.ts";
 import { aparelhoLocal, guardarSessao, sair as sairDaConta, sessaoGuardada, type Sessao } from "./conta";
-import { descarregarBanco, guardarBancoDebounced, lerBanco } from "./armazem";
+import { descarregarBanco, guardarBanco, guardarBancoDebounced, lerBanco } from "./armazem";
 import { aplicarTema } from "./tema";
 import { motor } from "./motor";
 import { guardarApps, lerApps } from "./appsGuardados";
@@ -79,6 +79,7 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [banco.bloqueado]);
   const temporizador = useRef(0);
+  const assinaturaWidgetsRef = useRef("");
 
   const falar = useCallback((m: string) => { setAviso(m); window.clearTimeout(temporizador.current); temporizador.current = window.setTimeout(() => setAviso(""), 2600); }, []);
   useEffect(() => { const f = (e: Event) => falar(String((e as CustomEvent).detail ?? "")); window.addEventListener("demo-aviso", f); return () => window.removeEventListener("demo-aviso", f); }, [falar]);
@@ -90,7 +91,11 @@ export default function App() {
     raiz.dataset.movimento = banco.acessibilidade.movimento;
     raiz.dataset.contraste = banco.acessibilidade.contraste;
     raiz.style.setProperty("--fonte-escala", String(banco.acessibilidade.fonte / 100));
-    guardarBancoDebounced(banco);
+    // Widget recém-criado grava já, sem esperar o debounce: se a tela recriar no meio da configuração,
+    // a lista guardada já conhece o número novo e a reconciliação não o apaga como órfão (C-013).
+    const assinatura = banco.widgets.map((w) => `${w.id}:${w.appId ?? -1}`).join("|");
+    if (assinatura !== assinaturaWidgetsRef.current) { assinaturaWidgetsRef.current = assinatura; guardarBanco(banco); }
+    else guardarBancoDebounced(banco);
   }, [banco]);
   // não perder o último ajuste se a tela esconder/fechar dentro da janela do debounce
   useEffect(() => {
@@ -248,7 +253,7 @@ export default function App() {
     const externos = bancoRef.current.widgets.filter((w) => w.tipo === "externo" && w.provider);
     if (!externos.length) return;
     const guardado = lerBanco();
-    const protegidos = (guardado?.widgets ?? []).filter((w) => w.tipo === "externo" && (w.appId ?? -1) >= 0).map((w) => w.appId as number);
+    const protegidos = [...(guardado?.widgets ?? []), ...bancoRef.current.widgets].filter((w) => w.tipo === "externo" && (w.appId ?? -1) >= 0).map((w) => w.appId as number);
     void motorApp.reconciliarExternos(externos.map((w) => ({ provider: w.provider!, appId: w.appId ?? -1 })), protegidos).then((resultados) => {
       setBanco((b) => {
         let mudou = false;

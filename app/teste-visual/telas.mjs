@@ -89,6 +89,12 @@ function conferirNaPagina() {
 async function abrir(browser, w, h, modo) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
   await ctx.addInitScript((guardar) => { for (const [k, v] of Object.entries(guardar)) localStorage.setItem(k, v); }, config.guardado(modo));
+  // Hora fixa de madrugada (03:30): é o pior caso do widget Saudação ("Boa madrugada") e deixa o teste determinístico.
+  await ctx.addInitScript(() => {
+    const Real = Date; const fixo = new Real(); fixo.setHours(3, 30, 0, 0);
+    class DataFixa extends Real { constructor(...a) { super(...(a.length ? a : [fixo.getTime()])); } static now() { return fixo.getTime(); } }
+    window.Date = DataFixa;
+  });
   await ctx.route(/workers\.dev|vetorial|venus-servidor/, async (rota) => {
     const caminho = new URL(rota.request().url()).pathname;
     const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
