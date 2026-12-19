@@ -1,8 +1,8 @@
 import { CORES_RELOGIO, FACES, FONTES_RELOGIO, NOMES_CENAS, RELOGIOS, type Visual, ehCor, visualPadrao } from "../visual.ts";
 import { imagemDaCena } from "../paisagens.js";
 import { RelogioAmostra } from "./Relogio";
-import { ORBE_NOMES } from "./Orbe";
-import { ACOES_ORBE, MAX_ORBE, MIN_ORBE, aplicarPadraoOpinativo, limparOrbe, type Trilho, type TrilhoRotulos } from "../dados.ts";
+import { MODELOS_ORBE_NOMES, ORBE_NOMES } from "./Orbe";
+import { ACOES_ORBE, MAX_ORBE, MIN_ORBE, MODELOS_ORBE, type ModeloOrbe, aplicarPadraoOpinativo, limparOrbe, type Trilho, type TrilhoRotulos } from "../dados.ts";
 import { buscarAjustes } from "../busca.ts";
 import { limparDicas } from "../dicas";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -580,17 +580,26 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
       );
       case "config/gestos": return (
         <div className="space-y-4">
-          <Cartao titulo="Orbe de atalhos">
-            <Linha titulo="Abrir ao segurar um espaço vazio" texto="Uma roda de atalhos aparece embaixo do dedo. Desligado, segurar abre o menu direto."><Interruptor rotulo="Orbe de atalhos" ligado={banco.orbe.ligado} aoMudar={(v) => aoMudar((b) => ({ ...b, orbe: { ...b.orbe, ligado: v } }))} /></Linha>
+          <Cartao titulo="Orbit de atalhos">
+            <Linha titulo="Abrir ao segurar um espaço vazio" texto="Os atalhos aparecem embaixo do dedo, no modelo escolhido. Desligado, segurar abre o menu direto."><Interruptor rotulo="Orbit de atalhos" ligado={banco.orbe.ligado} aoMudar={(v) => aoMudar((b) => ({ ...b, orbe: { ...b.orbe, ligado: v } }))} /></Linha>
             {banco.orbe.ligado && <>
               <p className="mb-2 mt-3 text-sm text-suave">Tempo segurando</p>
               <Seletor<"1" | "2"> rotulo="Tempo segurando" valor={banco.orbe.espera === 2000 ? "2" : "1"} opcoes={[{ id: "1", nome: "1 segundo" }, { id: "2", nome: "2 segundos" }]} aoMudar={(v) => aoMudar((b) => ({ ...b, orbe: { ...b.orbe, espera: v === "2" ? 2000 : 1000 } }))} />
-              <p className="mb-2 mt-4 text-sm text-suave">Atalhos da roda (de {MIN_ORBE} a {MAX_ORBE}; o Menu fica sempre)</p>
-              <div role="group" aria-label="Atalhos da roda" className="flex flex-wrap gap-3">
+              <p className="mb-2 mt-4 text-sm text-suave">Modelo do Orbit</p>
+              <div className="orbe-modelos" role="group" aria-label="Modelo do Orbit">
+                {MODELOS_ORBE.map((m: ModeloOrbe) => (
+                  <button key={m} type="button" className="orbe-modelo" data-modelo={m} aria-pressed={banco.orbe.modelo === m} onClick={() => aoMudar((b) => ({ ...b, orbe: { ...b.orbe, modelo: m } }))}>
+                    <span className="orbe-modelo-desenho" aria-hidden>{Array.from({ length: 7 }, (_, i) => <i key={i} />)}</span>
+                    <strong>{MODELOS_ORBE_NOMES[m].nome}</strong><small>{MODELOS_ORBE_NOMES[m].texto}</small>
+                  </button>
+                ))}
+              </div>
+              <p className="mb-2 mt-4 text-sm text-suave">Atalhos do Orbit (de {MIN_ORBE} a {MAX_ORBE}; Menu e Configurações ficam sempre)</p>
+              <div role="group" aria-label="Atalhos do Orbit" className="flex flex-wrap gap-3">
                 {ACOES_ORBE.map((a) => {
                   const sel = banco.orbe.atalhos.includes(a);
                   const n = banco.orbe.atalhos.length;
-                  return <button key={a} type="button" aria-pressed={sel} disabled={a === "menu" || (sel ? n <= MIN_ORBE : n >= MAX_ORBE)} onClick={() => aoMudar((b) => ({ ...b, orbe: limparOrbe({ ...b.orbe, atalhos: sel ? b.orbe.atalhos.filter((x) => x !== a) : [...b.orbe.atalhos, a] }) }))}
+                  return <button key={a} type="button" aria-pressed={sel} disabled={a === "menu" || a === "configuracoes" || (sel ? n <= MIN_ORBE : n >= MAX_ORBE)} onClick={() => aoMudar((b) => ({ ...b, orbe: limparOrbe({ ...b.orbe, atalhos: sel ? b.orbe.atalhos.filter((x) => x !== a) : [...b.orbe.atalhos, a] }) }))}
                     className={`flex min-h-11 items-center gap-2 rounded-[var(--raio-botao,0.75rem)] border-2 px-4 text-sm ${sel ? "border-neon bg-neon/25 font-bold text-white" : "border-white/20 bg-white/5 text-texto disabled:opacity-40"}`}>
                     {sel && <span className="text-neon"><Icone nome="ok" tam={16} /></span>}{ORBE_NOMES[a].nome}
                   </button>;

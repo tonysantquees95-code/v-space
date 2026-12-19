@@ -122,7 +122,7 @@ export function RelogioCorpo({ estilo, d, v }: { estilo: Estilo; d: Date; v: Vis
   const t = partes(d, v);
   const rotulo = `${t.h}:${t.m}${v.relogioSeg ? `:${t.s}` : ""}${t.suf ? ` ${t.suf}` : ""}`;
   const texto = `${t.h.padStart(2, "0")}:${t.m}${v.relogioSeg ? `:${t.s}` : ""}`;
-  if (ehAnalogico(estilo)) return <div className="hora-num analogico">{<Ponteiros d={d} rotulo={rotulo} estilo={estilo} seg />}</div>;
+  if (ehAnalogico(estilo)) return <div className="hora-num analogico">{<Ponteiros d={d} rotulo={rotulo} estilo={estilo} seg={v.relogioSeg} />}</div>;
   if (estilo === "LED") return <div className="hora-num led-caixa"><Led texto={texto} />{t.suf && <span className="suf-bloco">{t.suf}</span>}</div>;
   if (estilo === "Pontos") return <div className="hora-num pontos-caixa"><Pontos texto={texto} />{t.suf && <span className="suf-bloco">{t.suf}</span>}</div>;
   if (estilo === "Cartões") {
@@ -150,7 +150,7 @@ export function RelogioCorpo({ estilo, d, v }: { estilo: Estilo; d: Date; v: Vis
   }
   if (estilo === "Empilhado") return <div className={`hora-num ${classe(estilo)}`} role="img" aria-label={rotulo}><span>{t.h.padStart(2, "0")}</span><span>{t.m}</span>{v.relogioSeg && <span className="sg">{t.s}</span>}</div>;
   return (
-    <div className={`hora-num ${classe(estilo)}`} role="img" aria-label={rotulo} data-texto={texto}>
+    <div className={`hora-num ${classe(estilo)}${v.relogioSeg ? " com-segundos" : ""}`} role="img" aria-label={rotulo} data-texto={texto}>
       <span className="h">{t.h}</span><span className="dp">:</span><span className="m">{t.m}</span>{v.relogioSeg && <span className="sg">:{t.s}</span>}{t.suf && <small className="suf">{t.suf}</small>}
     </div>
   );
@@ -159,7 +159,7 @@ export function RelogioCorpo({ estilo, d, v }: { estilo: Estilo; d: Date; v: Vis
 /** Pequeno exemplo fixo (10:09:36) de um estilo, para as cartas do Estúdio. */
 const AMOSTRA = new Date(2026, 0, 1, 10, 9, 36);
 export function RelogioAmostra({ estilo, v }: { estilo: Estilo; v: Visual }) {
-  return <span className="rel-amostra" data-fonte={v.relogioFonte} style={varsDoRelogio(v)} aria-hidden><RelogioCorpo estilo={estilo} d={AMOSTRA} v={v} /></span>;
+  return <span className="rel-amostra" data-fonte={v.relogioFonte} data-segundos={v.relogioSeg} style={varsDoRelogio(v)} aria-hidden><RelogioCorpo estilo={estilo} d={AMOSTRA} v={v} /></span>;
 }
 
 /** Data e hora grandes no meio da tela, no estilo escolhido. */
@@ -168,7 +168,7 @@ export function HoraGrande({ visual }: { visual: Visual }) {
   const rapido = visual.relogioSeg || ehAnalogico(estilo) || estilo === "Anel";
   const d = useAgora(rapido ? 1000 : 5000);
   return (
-    <div className="hora" data-fonte={visual.relogioFonte} data-estilo={estilo} style={varsDoRelogio(visual)}>
+    <div className="hora" data-fonte={visual.relogioFonte} data-estilo={estilo} data-segundos={visual.relogioSeg} style={varsDoRelogio(visual)}>
       {visual.relogioData && <div className="hora-data">{d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</div>}
       <RelogioCorpo estilo={estilo} d={d} v={visual} />
     </div>

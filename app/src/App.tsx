@@ -316,11 +316,17 @@ export default function App() {
     setPapel(url); mudar((b) => ajustarTema(b, { fundo: "foto" }));
   };
   const doOrbe = (a: AcaoOrbe) => {
+    // Direto, sem passar pelo gesto: o orbe acabou de fechar e a camada ainda consta aberta neste instante.
     if (a === "menu") setMenuVazio(true);
     else if (a === "widgets") setEstudio("widgets");
     else if (a === "papel") setEstudio("papel" as AbaEstudio);
+    else if (a === "estudio") setEstudio("visual");
+    else if (a === "configuracoes") setEstudio("config/geral");
     else if (a === "organizar") setOrganizar(true);
-    else gestoRef.current(a);
+    else if (a === "gaveta") setGaveta({ busca: false });
+    else if (a === "pesquisa") setBusca(true);
+    else if (a === "seguro") void abrirSeguro();
+    else if (a === "bloquear") { mudar((b) => ({ ...b, bloqueado: !b.bloqueado })); falar(bancoRef.current.bloqueado ? "Layout desbloqueado." : "Layout bloqueado."); }
   };
   const comAviso = (r: { banco: Banco; ok: boolean }, falha: string) => { setBanco(r.banco); if (!r.ok) falar(falha); };
 
@@ -332,7 +338,7 @@ export default function App() {
         aoMenuFavorito={(pacote) => { marcarDicaVista("segurar"); setMenu({ pacote, origem: "favorito" }); }} aoMenuCategoria={(pacote) => { marcarDicaVista("segurar"); setMenu({ pacote, origem: "categoria" }); }}
         aoAdicionarFavorito={() => setFavoritosAberto(true)} aoAdicionarNaCategoria={setAddCat} aoOrganizar={() => setOrganizar(true)} aoNovaCategoria={() => setNovaCat(true)} />
 
-      {orbe && <Orbe x={orbe.x} y={orbe.y} atalhos={banco.orbe.atalhos} aoFechar={() => setOrbe(null)} aoEscolher={(a) => { setOrbe(null); doOrbe(a); }} />}
+      {orbe && <Orbe x={orbe.x} y={orbe.y} modelo={banco.orbe.modelo} atalhos={banco.orbe.atalhos} aoFechar={() => setOrbe(null)} aoEscolher={(a) => { setOrbe(null); doOrbe(a); }} />}
 
       {favoritosAberto && <EscolherApps titulo="Favoritos" texto="Toque nos apps que ficam na tela inicial." botao="Salvar favoritos" candidatos={visiveis} jaMarcados={banco.favoritos} aoFechar={() => setFavoritosAberto(false)}
         aoConfirmar={(p) => { mudar((b) => ({ ...b, favoritos: p.slice(0, 16) })); if (p.length > 16) falar("O máximo é 16 favoritos."); }} />}
