@@ -94,6 +94,14 @@ export function Folha({ titulo, aoFechar, children, alta = false, classe = "" }:
 let vibracaoLigada = true;
 export const ligarVibracao = (v: boolean): void => { vibracaoLigada = v; };
 
+/** Movimento reduzido: escolha da pessoa no Estúdio ou preferência do sistema. */
+export function movimentoReduzido(): boolean {
+  try {
+    return document.documentElement.dataset.movimento === "reduzido" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch { return false; }
+}
+export const comportamentoRolagem = (): ScrollBehavior => (movimentoReduzido() ? "auto" : "smooth");
+
 /** Aperto longo (ou botão direito do mouse): chama `aoLonga`; o toque curto continua sendo um clique normal. */
 export function usePressaoLonga(aoLonga: (p: { x: number; y: number }) => void, ms = 480) {
   const t = useRef<number>(0);

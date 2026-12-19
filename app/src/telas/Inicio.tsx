@@ -1,11 +1,13 @@
-import { luzDoPapel } from "../papel";
+import { escurecimentoDoPapel, luzDoPapel, medirLuminanciaPapel } from "../papel";
 import { useEffect, useRef, useState } from "react";
+import { DICAS, lerDicasVistas, marcarDicaVista, marcarTodasDicasVistas, proximaDica, type DicaId } from "../dicas";
+import { assinarRelogio } from "../selos";
 import { CATEGORIAS_PADRAO, type AcaoGesto, type AppInfo, type Banco } from "../dados.ts";
 import { appsDaCategoria, contagens } from "../categorias.ts";
 import { usosDosApps } from "../busca.ts";
 import { ehDinamica } from "../dados.ts";
 import { Icone } from "../icones";
-import { usePressaoLonga } from "../ui";
+import { comportamentoRolagem, usePressaoLonga } from "../ui";
 import { Glifo, IconeApp, PastaCel } from "./IconeApp";
 import { AreaWidgets } from "./Widgets";
 import { HoraGrande } from "./Relogio";
@@ -15,8 +17,30 @@ import { FaixaAtalhos, MiniPlayer } from "./Sistema";
 
 function useRelogio(): Date {
   const [agora, setAgora] = useState(() => new Date());
-  useEffect(() => { const t = window.setInterval(() => setAgora(new Date()), 20_000); return () => window.clearInterval(t); }, []);
+  useEffect(() => assinarRelogio(20_000, () => setAgora(new Date())), []);
   return agora;
+}
+
+/** Dica contextual de gesto: uma por vez, descartável e persistida; some também quando o gesto é feito. */
+function DicaGestos({ ordem, trilhoInferior = false }: { ordem: readonly DicaId[]; trilhoInferior?: boolean }) {
+  const [vistas, setVistas] = useState<DicaId[]>(() => lerDicasVistas());
+  useEffect(() => {
+    const f = (e: Event) => setVistas(((e as CustomEvent<DicaId[]>).detail ?? lerDicasVistas()));
+    window.addEventListener("vspace-dicas", f);
+    return () => window.removeEventListener("vspace-dicas", f);
+  }, []);
+  const id = proximaDica(vistas, ordem);
+  if (!id) return null;
+  const dica = DICAS[id];
+  return (
+    <aside className="dica-gesto" data-trilho-inferior={trilhoInferior} role="status" aria-label={`Dica: ${dica.titulo}`}>
+      <span className="dica-texto"><b>{dica.titulo}</b><span>{dica.texto}</span></span>
+      <span className="dica-acoes">
+        <button type="button" onClick={() => setVistas(marcarTodasDicasVistas())}>Não mostrar</button>
+        <button type="button" className="dica-entendi" onClick={() => setVistas(marcarDicaVista(id))}>Entendi</button>
+      </span>
+    </aside>
+  );
 }
 const hora = (d: Date) => d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 const data = (d: Date) => d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
@@ -25,14 +49,14 @@ interface Props {
   banco: Banco; porPacote: Map<string, AppInfo>;
   aoAbrirApp: (pacote: string) => void; aoMenuApp: (pacote: string, origem: "tela" | "dock") => void; aoAbrirPasta: (id: string) => void;
   aoGaveta: (busca: boolean) => void; aoGesto?: (a: AcaoGesto) => void; aoEstudio: () => void; aoMenuVazio: (p: { x: number; y: number }) => void; papel: string | null;
-  aoMudarWidgets?: (ws: Banco["widgets"]) => void; aoMenuFavorito?: (pacote: string) => void; aoMenuCategoria?: (pacote: string) => void; aoAdicionarFavorito?: () => void; aoAdicionarNaCategoria?: (id: string) => void; aoOrganizar?: () => void; aoNovaCategoria?: () => void; abaInicial?: string;
+  aoMudarWidgets?: (ws: Banco["widgets"]) => void; aoMenuFavorito?: (pacote: string) => void; aoMenuCategoria?: (pacote: string) => void; aoAdicionarFavorito?: () => void; aoAdicionarNaCategoria?: (id: string) => void; aoOrganizar?: () => void; aoNovaCategoria?: () => void; abaInicial?: string; semDicas?: boolean;
 }
 
 /** Trilho + página: a tela inicial só com widgets e favoritos; cada categoria é uma página. */
 function CorpoCategorias(props: Props) {
   const { banco, porPacote, aoAbrirApp, aoMenuFavorito, aoMenuCategoria, aoGaveta, aoMenuVazio, aoAdicionarFavorito, aoAdicionarNaCategoria, aoOrganizar, aoNovaCategoria, abaInicial } = props;
   const [aba, setAba] = useState(abaInicial ?? "inicio");
-  const vazio = usePressaoLonga(aoMenuVazio, banco.orbe.ligado ? banco.orbe.espera : 480);
+  const vazio = usePressaoLonga((p) => { marcarDicaVista("orbe"); aoMenuVazio(p); }, banco.orbe.ligado ? banco.orbe.espera : 480);
   const t = banco.tema;
   const todos = [...porPacote.values()];
   const usos = usosDosApps();
@@ -49,7 +73,8 @@ function CorpoCategorias(props: Props) {
   // deslizar para o lado troca de categoria (favoritos ← → categorias, na ordem do trilho)
   const ordem = ["inicio", ...visiveis.map((c) => c.id)];
   const arrasto = useRef<{ x: number; y: number } | null>(null);
-  const trocar = (delta: 1 | -1) => { const k = ordem.indexOf(aba); const n = ordem[k + delta]; if (n) setAba(n); };
+  const trocar = (delta: 1 | -1) => { const k = ordem.indexOf(aba); const n = ordem[k + delta]; if (n) { marcarDicaVista("categorias"); setAba(n); } };
+  const rotuloCurto = (nome: string) => nome.split(/\s+/)[0] ?? nome;
   return (
     <div className="cat-area" data-trilho={banco.trilho}
       onTouchStart={(e) => { const c = e.touches[0]!; arrasto.current = (e.target as Element).closest?.(".widgets-area, .widget-acoes, .lado") ? null : { x: c.clientX, y: c.clientY }; }}
@@ -75,15 +100,16 @@ function CorpoCategorias(props: Props) {
       </div>
       <div className="lado">
       <FaixaAtalhos banco={banco} widgets={banco.widgets} vertical={banco.trilho === "lateral"} />
-      <nav className="trilho" aria-label="Categorias">
-        <button type="button" className="trilho-item" aria-pressed={aba === "inicio"} aria-label="Favoritos e widgets" onClick={() => setAba("inicio")}><Icone nome="estrela" tam={22} /></button>
-        {visiveis.map((c) => <button key={c.id} type="button" className="trilho-item" style={c.cor ? ({ "--cor-cat": c.cor } as React.CSSProperties) : undefined} data-cor={!!c.cor} aria-pressed={aba === c.id} aria-label={`${c.nome}, ${cont[c.id] ?? 0} apps`} onClick={() => setAba(c.id)}><Icone nome={c.icone} tam={22} /></button>)}
-        {pode && <button type="button" className="trilho-item trilho-tracejado" aria-label="Nova categoria" onClick={aoNovaCategoria ?? nada}><Icone nome="mais" tam={20} /></button>}
-        <button type="button" className="trilho-item" aria-label="Organizar com IA" onClick={aoOrganizar ?? nada}><Icone nome="brilho" tam={22} /></button>
-        <button type="button" className="trilho-item" aria-label="Pesquisar apps" onClick={() => aoGaveta(true)}><Icone nome="pesquisa" tam={22} /></button>
-        <button type="button" className="trilho-item" aria-label="Abrir o Estúdio" onClick={props.aoEstudio}><Icone nome="engrenagem" tam={22} /></button>
+      <nav className="trilho" aria-label="Categorias" data-rotulos={banco.trilhoRotulos}>
+        <button type="button" className="trilho-item" aria-pressed={aba === "inicio"} aria-label="Favoritos e widgets" onClick={() => setAba("inicio")}><Icone nome="estrela" tam={22} /><span className="trilho-rotulo" aria-hidden>Favoritos</span></button>
+        {visiveis.map((c) => <button key={c.id} type="button" className="trilho-item" style={c.cor ? ({ "--cor-cat": c.cor } as React.CSSProperties) : undefined} data-cor={!!c.cor} aria-pressed={aba === c.id} aria-label={`${c.nome}, ${cont[c.id] ?? 0} apps`} onClick={() => setAba(c.id)}><Icone nome={c.icone} tam={22} /><span className="trilho-rotulo" aria-hidden>{rotuloCurto(c.nome)}</span></button>)}
+        {pode && <button type="button" className="trilho-item trilho-tracejado" aria-label="Nova categoria" onClick={aoNovaCategoria ?? nada}><Icone nome="mais" tam={20} /><span className="trilho-rotulo" aria-hidden>Nova</span></button>}
+        <button type="button" className="trilho-item" aria-label="Organizar com IA" onClick={aoOrganizar ?? nada}><Icone nome="brilho" tam={22} /><span className="trilho-rotulo" aria-hidden>IA</span></button>
+        <button type="button" className="trilho-item" aria-label="Pesquisar apps" onClick={() => aoGaveta(true)}><Icone nome="pesquisa" tam={22} /><span className="trilho-rotulo" aria-hidden>Buscar</span></button>
+        <button type="button" className="trilho-item" aria-label="Abrir o Estúdio" onClick={props.aoEstudio}><Icone nome="engrenagem" tam={22} /><span className="trilho-rotulo" aria-hidden>Estúdio</span></button>
       </nav>
       </div>
+      {!props.semDicas && <DicaGestos ordem={["categorias", "orbe", "cima", "dois-dedos", "segurar"]} trilhoInferior={banco.trilho === "inferior"} />}
     </div>
   );
 }
@@ -163,18 +189,26 @@ export function Inicio(props: Props) {
   const v = banco.visual;
   const cena = v.cena ? imagemDaCena(v.cena, Math.min(720, Math.round(window.innerWidth * 2)), Math.min(1600, Math.round(window.innerHeight * 2))) : "";
 
-  const irPara = (i: number) => { const el = pager.current; if (el) el.scrollTo({ left: i * el.clientWidth, behavior: "smooth" }); };
+  const irPara = (i: number) => { const el = pager.current; if (el) el.scrollTo({ left: i * el.clientWidth, behavior: comportamentoRolagem() }); };
+  const [luminanciaPapel, setLuminanciaPapel] = useState<number | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    if (!papel || t.fundo !== "foto" || v.cena) { setLuminanciaPapel(null); return; }
+    void medirLuminanciaPapel(papel).then((l) => { if (vivo) setLuminanciaPapel(l); });
+    return () => { vivo = false; };
+  }, [papel, t.fundo, v.cena]);
+  const escurecimento = escurecimentoDoPapel(luminanciaPapel, t.escuro, banco.acessibilidade.escurecerPapelClaro, banco.acessibilidade.contraste === "alto");
 
   return (
     <div className="inicio" data-ilha={v.ilha} style={v.cena ? ({ "--color-neon": COR_DA_CENA[v.cena] } as React.CSSProperties) : undefined} onTouchStart={(e) => { const c = e.touches[0]!; const r = (e.target as Element).closest?.(".cat-rolagem, .cat-corpo"); toque.current = r && r.scrollHeight > r.clientHeight + 4 ? null : { x: c.clientX, y: c.clientY }; }}
-      onTouchEnd={(e) => { const i = toque.current; toque.current = null; if (!i) return; const c = e.changedTouches[0]!; const dx = c.clientX - i.x, dy = c.clientY - i.y; if (dy < -70 && Math.abs(dx) < 60 && banco.gesto !== "nada") aoGaveta(banco.gesto === "pesquisa");
+      onTouchEnd={(e) => { const i = toque.current; toque.current = null; if (!i) return; const c = e.changedTouches[0]!; const dx = c.clientX - i.x, dy = c.clientY - i.y; if (dy < -70 && Math.abs(dx) < 60 && banco.gesto !== "nada") { marcarDicaVista("cima"); aoGaveta(banco.gesto === "pesquisa"); }
         else if (dy > 90 && Math.abs(dx) < 60) aoGesto?.(banco.gestos.baixo);
         else if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && !(e.target as Element).closest?.("button,a,input,textarea,.widget,[role=button],.cat-corpo")) {
           const agora = Date.now(); const u = toqueDuplo.current;
           if (u && agora - u.t < 320 && Math.abs(u.x - c.clientX) < 40 && Math.abs(u.y - c.clientY) < 40) { toqueDuplo.current = null; aoGesto?.(banco.gestos.duplo); } else toqueDuplo.current = { t: agora, x: c.clientX, y: c.clientY };
         } }}>
       {cena && <div className="cena" aria-hidden style={{ backgroundImage: `url("${cena}")` }} />}
-      {!v.cena && t.fundo === "foto" && papel && <><div className="papel" aria-hidden style={{ backgroundImage: `url(${papel})`, filter: `blur(${t.desfoque}px) saturate(${t.saturacao}%)` }} /><div className="papel-escuro" aria-hidden style={{ opacity: t.escuro / 100 }} /><div className="papel-tom" aria-hidden style={tomDoPapel(t)} /></>}
+      {!v.cena && t.fundo === "foto" && papel && <><div className="papel" aria-hidden style={{ backgroundImage: `url(${papel})`, filter: `blur(${t.desfoque}px) saturate(${t.saturacao}%)` }} /><div className="papel-escuro" aria-hidden data-papel-claro={luminanciaPapel !== null && luminanciaPapel > 0.35} style={{ opacity: escurecimento }} /><div className="papel-tom" aria-hidden style={tomDoPapel(t)} /></>}
       {v.ilha && <Ilha visual={v} musicaLigada={banco.musica} aoAbrirApp={aoAbrirApp} />}
       {banco.modo !== "categorias" && <header className="inicio-topo" data-ilha={v.ilha}>
         {banco.relogio && banco.modo !== "minimalista" ? <HoraGrande visual={v} /> : <div />}
@@ -219,6 +253,7 @@ export function Inicio(props: Props) {
       </nav>
         </>
       )}
+      {!props.semDicas && banco.modo !== "categorias" && <DicaGestos ordem={["orbe", "cima", "dois-dedos", "segurar"]} />}
     </div>
   );
 }

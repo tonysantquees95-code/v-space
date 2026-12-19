@@ -1,4 +1,5 @@
-import { definirSelos, ligarPontoNovo, ligarSelos } from "./selos";
+import { iniciarPollingSelos, ligarPontoNovo, ligarSelos } from "./selos";
+import { marcarDicaVista } from "./dicas";
 import { EspacoSeguro } from "./telas/EspacoSeguro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { App as AppNativo } from "@capacitor/app";
@@ -15,8 +16,8 @@ import { Organizar } from "./telas/Organizar";
 import { Conta } from "./telas/Conta";
 import { Busca } from "./telas/Busca";
 import { guardarAppRecente } from "./busca.ts";
-import { aparelhoLocal, entrarDepois, guardarSessao, marcarEntrarDepois, sair as sairDaConta, sessaoGuardada, type Sessao } from "./conta";
-import { guardarBanco, lerBanco } from "./armazem";
+import { aparelhoLocal, guardarSessao, sair as sairDaConta, sessaoGuardada, type Sessao } from "./conta";
+import { descarregarBanco, guardarBancoDebounced, lerBanco } from "./armazem";
 import { aplicarTema } from "./tema";
 import { motor } from "./motor";
 import { guardarApps, lerApps } from "./appsGuardados";
@@ -57,7 +58,6 @@ export default function App() {
   const [novaCat, setNovaCat] = useState(false);
   const [organizar, setOrganizar] = useState(false);
   const [sessao, setSessao] = useState<Sessao | null>(() => sessaoGuardada());
-  const [adiado, setAdiado] = useState(() => entrarDepois());
   const [pedirConta, setPedirConta] = useState(false);
   const [busca, setBusca] = useState(false);
   useEffect(() => { const f = () => setBusca(true); window.addEventListener("vspace-busca", f); return () => window.removeEventListener("vspace-busca", f); }, []);
@@ -83,7 +83,23 @@ export default function App() {
   const falar = useCallback((m: string) => { setAviso(m); window.clearTimeout(temporizador.current); temporizador.current = window.setTimeout(() => setAviso(""), 2600); }, []);
   useEffect(() => { const f = (e: Event) => falar(String((e as CustomEvent).detail ?? "")); window.addEventListener("demo-aviso", f); return () => window.removeEventListener("demo-aviso", f); }, [falar]);
 
-  useEffect(() => { aplicarTema(banco.tema); guardarBanco(banco); }, [banco]);
+  useEffect(() => {
+    aplicarTema(banco.tema);
+    const raiz = document.documentElement;
+    raiz.dataset.fonte = String(banco.acessibilidade.fonte);
+    raiz.dataset.movimento = banco.acessibilidade.movimento;
+    raiz.dataset.contraste = banco.acessibilidade.contraste;
+    raiz.style.setProperty("--fonte-escala", String(banco.acessibilidade.fonte / 100));
+    guardarBancoDebounced(banco);
+  }, [banco]);
+  // não perder o último ajuste se a tela esconder/fechar dentro da janela do debounce
+  useEffect(() => {
+    const descarregar = () => { if (document.hidden) descarregarBanco(); };
+    document.addEventListener("visibilitychange", descarregar);
+    window.addEventListener("pagehide", descarregarBanco);
+    window.addEventListener("beforeunload", descarregarBanco);
+    return () => { document.removeEventListener("visibilitychange", descarregar); window.removeEventListener("pagehide", descarregarBanco); window.removeEventListener("beforeunload", descarregarBanco); descarregarBanco(); };
+  }, []);
   // O Android pode manter duas telas do V-Space abertas (a do botão início e a do ícone). Sem isto, a que ficou
   // parada mostra o visual antigo e grava por cima do que foi escolhido na outra.
   useEffect(() => {
@@ -186,7 +202,7 @@ export default function App() {
     const fim = (e: TouchEvent) => {
       if (y0 < 0 || e.touches.length > 1) return;
       const t = e.changedTouches;
-      if (t.length >= 1) { const dy = t[0]!.clientY - y0; if (dy > 120) gestoRef.current(bancoRef.current.gestos.doisBaixo); else if (dy < -120) gestoRef.current(bancoRef.current.gestos.doisCima); }
+      if (t.length >= 1) { const dy = t[0]!.clientY - y0; if (dy > 120) { marcarDicaVista("dois-dedos"); gestoRef.current(bancoRef.current.gestos.doisBaixo); } else if (dy < -120) { marcarDicaVista("dois-dedos"); gestoRef.current(bancoRef.current.gestos.doisCima); } }
       y0 = -1;
     };
     window.addEventListener("touchstart", ini, { passive: true }); window.addEventListener("touchend", fim, { passive: true });
@@ -218,10 +234,37 @@ export default function App() {
   // widget real que saiu do banco (remover, restaurar, importar): devolve o número ao Android
   const idsExternos = useRef<Set<number>>(new Set());
   useEffect(() => {
-    const agora = new Set(banco.widgets.filter((w) => w.tipo === "externo" && w.appId !== undefined).map((w) => w.appId as number));
+    const agora = new Set(banco.widgets.filter((w) => w.tipo === "externo" && (w.appId ?? -1) >= 0).map((w) => w.appId as number));
     for (const id of idsExternos.current) if (!agora.has(id)) void motorApp.removerWidgetExterno(id);
     idsExternos.current = agora;
   }, [banco.widgets]);
+  // Conferência dos widgets externos: religa número inválido (backup de outro aparelho), marca os que precisam
+  // de permissão/configuração com appId -1 (o espaço mostra Religar/Remover) e apaga números órfãos do host.
+  const assinaturaExternos = banco.widgets.filter((w) => w.tipo === "externo").map((w) => `${w.id}:${w.provider ?? ""}:${w.appId ?? -1}`).join("|");
+  const conferindoExternos = useRef("");
+  useEffect(() => {
+    if (!assinaturaExternos || conferindoExternos.current === assinaturaExternos) return;
+    conferindoExternos.current = assinaturaExternos;
+    const externos = bancoRef.current.widgets.filter((w) => w.tipo === "externo" && w.provider);
+    if (!externos.length) return;
+    const guardado = lerBanco();
+    const protegidos = (guardado?.widgets ?? []).filter((w) => w.tipo === "externo" && (w.appId ?? -1) >= 0).map((w) => w.appId as number);
+    void motorApp.reconciliarExternos(externos.map((w) => ({ provider: w.provider!, appId: w.appId ?? -1 })), protegidos).then((resultados) => {
+      setBanco((b) => {
+        let mudou = false;
+        const widgets = b.widgets.map((w) => {
+          const i = externos.findIndex((x) => x.id === w.id);
+          if (i < 0) return w;
+          const r = resultados[i];
+          if (!r) return w;
+          if (r.estado === "religado" && r.appId !== undefined && r.appId !== w.appId) { mudou = true; return { ...w, appId: r.appId }; }
+          if ((r.estado === "precisa-permissao" || r.estado === "precisa-configurar" || r.estado === "ausente") && (w.appId ?? -1) >= 0) { mudou = true; return { ...w, appId: -1 }; }
+          return w;
+        });
+        return mudou ? { ...b, widgets } : b;
+      });
+    }).catch(() => undefined);
+  }, [assinaturaExternos]);
   const fecharTopo = useCallback(() => {
     if (orbe) setOrbe(null); else if (seguro) setSeguro(false); else if (busca) setBusca(false); else if (pedirConta) setPedirConta(false); else if (organizar) setOrganizar(false); else if (novaCat) setNovaCat(false); else if (mover) setMover(null); else if (addCat) setAddCat(null); else if (favoritosAberto) setFavoritosAberto(false); else if (criarPastaAberto) setCriarPastaAberto(false); else if (nova) setNova(null); else if (menuVazio) setMenuVazio(false); else if (menu) setMenu(null); else if (agrupar) setAgrupar(null); else if (rever) setRever(null); else if (pastaAberta) setPastaAberta(null); else if (estudio) setEstudio(false); else if (gaveta) setGaveta(null);
   }, [orbe, seguro, menu, agrupar, rever, pastaAberta, estudio, gaveta, organizar, novaCat, mover, addCat, favoritosAberto, criarPastaAberto, nova, menuVazio]);
@@ -242,20 +285,12 @@ export default function App() {
   }, []);
   useEffect(() => { const t = (e: KeyboardEvent) => { if (e.key === "Escape" && temCamada) fecharTopo(); }; window.addEventListener("keydown", t); return () => window.removeEventListener("keydown", t); }, [temCamada, fecharTopo]);
 
-  // selos de notificação: atualiza a cada 5 s com o app aberto (precisa do acesso às notificações)
-  useEffect(() => {
-    let vivo = true;
-    const ler = () => { if (seguro) { definirSelos({}); return; } if (!document.hidden) void motor.selos().then((r) => { if (vivo) definirSelos(r); }); };
-    ler();
-    const t = window.setInterval(ler, 5000);
-    document.addEventListener("visibilitychange", ler);
-    return () => { vivo = false; window.clearInterval(t); document.removeEventListener("visibilitychange", ler); };
-  }, [seguro]);
+  // selos de notificação: timer central a cada 5 s, só com selos ligados e fora do Espaço seguro
+  useEffect(() => iniciarPollingSelos({ ler: () => motor.selos(), ligado: banco.tema.selos, pausado: seguro }), [banco.tema.selos, seguro]);
 
   // (todos os hooks ficam ACIMA dos retornos abaixo: senão o React derruba a tela ao fechar a apresentação/novidades)
   if (apresentar) return <Apresentacao aoConcluir={() => setApresentar(false)} />;
-  // Vetorial ID é o padrão da suíte: pede a conta uma vez. Sem internet dá para adiar, para o celular nunca ficar sem tela inicial.
-  if (!sessao && !adiado) return <Conta aparelho={aparelhoLocal()} aoEntrar={(s) => { guardarSessao(s); setSessao(s); }} aoAdiar={() => { marcarEntrarDepois(); setAdiado(true); }} />;
+  // Vetorial ID não bloqueia a home: a conta é pedida só onde faz falta (Organizar com IA) e no Estúdio › Conta.
   if (novidades.length) return <Novidades itens={novidades} aoFechar={() => setNovidades([])} />;
 
   if (permissoes) return <div className="fixed inset-0 z-50 flex flex-col bg-fundo"><div className="mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col px-5 pb-4 pt-[max(1.5rem,env(safe-area-inset-top))]"><Permissoes aoContinuar={() => { marcarPermissoesVistas(); setPermissoes(false); }} /></div></div>;
@@ -292,9 +327,9 @@ export default function App() {
 
   return (
     <>
-      <Inicio banco={banco} aoMudarWidgets={(ws) => mudar((b) => ({ ...b, widgets: ws }))} porPacote={porPacote} aoAbrirApp={abrir} aoMenuApp={(pacote, origem) => setMenu({ pacote, origem })} aoAbrirPasta={setPastaAberta}
-        aoGesto={(a) => gestoRef.current(a)} aoGaveta={(abrirBusca) => (abrirBusca ? setBusca(true) : setGaveta({ busca: false }))} aoEstudio={() => setEstudio("visual")} aoMenuVazio={(ponto) => (banco.orbe.ligado ? setOrbe(ponto) : setMenuVazio(true))} papel={papel}
-        aoMenuFavorito={(pacote) => setMenu({ pacote, origem: "favorito" })} aoMenuCategoria={(pacote) => setMenu({ pacote, origem: "categoria" })}
+      <Inicio banco={banco} aoMudarWidgets={(ws) => mudar((b) => ({ ...b, widgets: ws }))} porPacote={porPacote} aoAbrirApp={abrir} aoMenuApp={(pacote, origem) => { marcarDicaVista("segurar"); setMenu({ pacote, origem }); }} aoAbrirPasta={setPastaAberta}
+        aoGesto={(a) => gestoRef.current(a)} aoGaveta={(abrirBusca) => (abrirBusca ? setBusca(true) : setGaveta({ busca: false }))} aoEstudio={() => setEstudio("visual")} aoMenuVazio={(ponto) => { marcarDicaVista("orbe"); if (banco.orbe.ligado) setOrbe(ponto); else setMenuVazio(true); }} papel={papel}
+        aoMenuFavorito={(pacote) => { marcarDicaVista("segurar"); setMenu({ pacote, origem: "favorito" }); }} aoMenuCategoria={(pacote) => { marcarDicaVista("segurar"); setMenu({ pacote, origem: "categoria" }); }}
         aoAdicionarFavorito={() => setFavoritosAberto(true)} aoAdicionarNaCategoria={setAddCat} aoOrganizar={() => setOrganizar(true)} aoNovaCategoria={() => setNovaCat(true)} />
 
       {orbe && <Orbe x={orbe.x} y={orbe.y} atalhos={banco.orbe.atalhos} aoFechar={() => setOrbe(null)} aoEscolher={(a) => { setOrbe(null); doOrbe(a); }} />}
@@ -322,7 +357,7 @@ export default function App() {
         aoFechar={() => setPastaAberta(null)} aoRenomear={(n) => mudar((b) => renomearPasta(b, pasta.id, n))} aoAbrir={abrir} aoMenu={(pacote) => setMenu({ pacote, origem: "pasta", pastaId: pasta.id })} />}
 
 
-      {estudio && <Estudio email={sessao?.email ?? ""} aoEntrarConta={() => setPedirConta(true)} aoSairDaConta={() => { if (sessao) void sairDaConta(sessao.token); guardarSessao(null); setSessao(null); setAdiado(false); setEstudio(false); }} aoOrganizar={() => setOrganizar(true)} aoProcurar={procurarAgora} aoAbrirSeguro={() => void abrirSeguro()} abaInicial={estudio} papel={papel} aoPapel={setPapel} banco={banco} apps={apps} aoMudar={mudar} aoFechar={() => setEstudio(false)} aviso={falar}
+      {estudio && <Estudio email={sessao?.email ?? ""} aoEntrarConta={() => setPedirConta(true)} aoSairDaConta={() => { if (sessao) void sairDaConta(sessao.token); guardarSessao(null); setSessao(null); setEstudio(false); falar("Você saiu da conta. A tela inicial continua funcionando sem o Vetorial ID."); }} aoOrganizar={() => setOrganizar(true)} aoProcurar={procurarAgora} aoAbrirSeguro={() => void abrirSeguro()} abaInicial={estudio} papel={papel} aoPapel={setPapel} banco={banco} apps={apps} aoMudar={mudar} aoFechar={() => { descarregarBanco(); setEstudio(false); }} aviso={falar}
         aoRecomecar={() => mudar((b) => layoutInicial(apps, { ...bancoPadrao(), tema: b.tema, relogio: b.relogio, widgets: b.widgets, gesto: b.gesto, bloqueado: b.bloqueado, musica: b.musica, faixa: b.faixa, seguro: b.seguro, gestos: b.gestos, prefsWidgets: b.prefsWidgets, musicaOpc: b.musicaOpc, vibrar: b.vibrar, menuOculto: b.menuOculto, modo: b.modo, categorias: b.categorias, atribuidos: b.atribuidos, manuais: b.manuais }))} aoTour={() => setRever("tour")} aoTermos={() => setRever("termos")} />}
       {seguro && <EspacoSeguro apps={apps.filter((a) => banco.seguro.includes(a.pacote))} acessoNotificacoes={notifLigado}
         aoAbrir={(p) => { void motor.abrir(p).catch(() => falar("Não consegui abrir o app.")); }} aoSair={() => setSeguro(false)} aoEscolher={() => { setSeguro(false); setEstudio("config/seguro" as AbaEstudio); }} />}

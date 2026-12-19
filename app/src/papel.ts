@@ -82,6 +82,51 @@ export function guardarFavoritos(lista: string[]): boolean {
   try { localStorage.setItem(CHAVE_FAV, JSON.stringify(lista)); return true; } catch { return false; }
 }
 
+/** Luminância média (0 = preto, 1 = branco) de pixels RGBA — decide se o papel é claro demais para texto branco. */
+export function luminanciaMedia(pixels: ArrayLike<number>): number {
+  let soma = 0, n = 0;
+  for (let i = 0; i + 2 < pixels.length; i += 4) {
+    const canal = (v: number) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+    soma += 0.2126 * canal(pixels[i]!) + 0.7152 * canal(pixels[i + 1]!) + 0.0722 * canal(pixels[i + 2]!);
+    n++;
+  }
+  return n ? soma / n : 0;
+}
+
+/**
+ * Quanto escurecer por cima do papel (0–1): o ajuste da pessoa manda, mas papel claro ganha um mínimo
+ * automático para o texto continuar legível (dá para desligar em Acessibilidade).
+ */
+export function escurecimentoDoPapel(luminancia: number | null, escuroPercentual: number, automatico: boolean, contrasteAlto = false): number {
+  let v = Math.min(0.8, Math.max(0, escuroPercentual / 100));
+  if (automatico && luminancia !== null && luminancia > 0.35) v = Math.max(v, Math.min(0.68, 0.38 + (luminancia - 0.35) * 0.55));
+  if (contrasteAlto) v = Math.max(v, 0.45);
+  return v;
+}
+
+let ultimaMedida: { chave: string; luminancia: number } | null = null;
+/** Mede a luminância do papel guardado numa amostra pequena; guarda a última medida para não repetir o trabalho. */
+export function medirLuminanciaPapel(url: string): Promise<number | null> {
+  const chave = `${url.length}:${url.slice(0, 64)}:${url.slice(-64)}`;
+  if (ultimaMedida?.chave === chave) return Promise.resolve(ultimaMedida.luminancia);
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const c = document.createElement("canvas");
+        c.width = 24; c.height = 24;
+        const x = c.getContext("2d", { willReadFrequently: true })!;
+        x.drawImage(img, 0, 0, 24, 24);
+        const luminancia = luminanciaMedia(x.getImageData(0, 0, 24, 24).data);
+        ultimaMedida = { chave, luminancia };
+        resolve(luminancia);
+      } catch { resolve(null); }
+    };
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
 /** Cor da luz sobre o papel: "sol" segue a hora (aurora quente, dia neutro, entardecer dourado, noite azul). `hora` de 0 a 24. */
 export function luzDoPapel(luz: "nenhuma" | "sol" | "dia" | "noite", hora: number): { cor: string; alfa: number } {
   if (luz === "nenhuma") return { cor: "0,0,0", alfa: 0 };
