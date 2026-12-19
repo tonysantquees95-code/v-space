@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 import { chromium } from "playwright-core";
 import config from "./config.mjs";
 
-const PORTA = config.porta ?? 4183;
+const PORTA = Number(process.env.PORTA) || config.porta || 4183;
 const FOTOS = fileURLToPath(new URL("./fotos/", import.meta.url));
 mkdirSync(FOTOS, { recursive: true });
 
