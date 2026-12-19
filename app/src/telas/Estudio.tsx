@@ -1,8 +1,8 @@
 import { CORES_RELOGIO, FACES, FONTES_RELOGIO, NOMES_CENAS, RELOGIOS, type Visual, ehCor, visualPadrao } from "../visual.ts";
 import { imagemDaCena } from "../paisagens.js";
 import { RelogioAmostra } from "./Relogio";
-import { ORBE_NOMES } from "./Orbe";
-import { ACOES_ORBE, MAX_ORBE, MIN_ORBE, aplicarPadraoOpinativo, limparOrbe, type Trilho, type TrilhoRotulos } from "../dados.ts";
+import { MODELOS_ORBE_NOMES, ORBE_NOMES } from "./Orbe";
+import { ACOES_ORBE, MAX_ORBE, MIN_ORBE, MODELOS_ORBE, MOVIMENTOS_TRILHO, type ModeloOrbe, type MovimentoTrilho, aplicarPadraoOpinativo, limparOrbe, type Trilho, type TrilhoRotulos } from "../dados.ts";
 import { buscarAjustes } from "../busca.ts";
 import { limparDicas } from "../dicas";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -50,21 +50,20 @@ import { usosDosApps } from "../busca.ts";
 
 /** Atalhos de entrada (menus e botões abrem o editor já na parte certa). */
 export type AbaEstudio = "visual" | "temas" | "widgets" | "papel" | "icones" | "inicio" | "categorias" | `${string}/${string}`;
-type Secao = "visual" | "inicio" | "categorias" | "apps" | "papel" | "widgets" | "config";
+type Secao = "visual" | "inicio" | "categorias" | "apps" | "widgets" | "config";
 interface Parte { id: string; nome: string; icone: NomeIcone }
 interface DefSecao { id: Secao; nome: string; icone: NomeIcone; partes: Parte[] }
 
 const NOMES_MENU: Record<(typeof ITENS_MENU)[number], string> = { papel: "Editar papel de parede", widgets: "Adicionar widget", apps: "Adicionar aplicativos", atalhos: "Adicionar atalhos", pasta: "Criar pasta", grade: "Editar tela inicial", icones: "Personalizar ícones", temas: "Visual", estudio: "Configurações do V-Space", bloquear: "Bloquear layout" };
 const SECOES: DefSecao[] = [
-  { id: "visual", nome: "Visual", icone: "brilho", partes: [{ id: "fundo", nome: "Fundo", icone: "papel" }, { id: "relogio", nome: "Relógio", icone: "relogio" }, { id: "ilha", nome: "Ilha", icone: "celular" }, { id: "cores", nome: "Cores", icone: "paleta" }, { id: "salvos", nome: "Salvos", icone: "estrela" }, { id: "compartilhar", nome: "Compartilhar", icone: "compartilhar" }] },
+  { id: "visual", nome: "Visual", icone: "brilho", partes: [{ id: "fundo", nome: "Fundo", icone: "papel" }, { id: "papel", nome: "Papel de parede", icone: "papel" }, { id: "papel-luz", nome: "Luz do dia", icone: "tema" }, { id: "papel-favoritos", nome: "Favoritos do papel", icone: "ok" }, { id: "papel-fontes", nome: "Fontes do papel", icone: "papel" }, { id: "papel-geral", nome: "Papel diário", icone: "ajustes" }, { id: "papel-editor", nome: "Editor do papel", icone: "ajustes" }, { id: "relogio", nome: "Relógio", icone: "relogio" }, { id: "ilha", nome: "Ilha", icone: "celular" }, { id: "cores", nome: "Cores", icone: "paleta" }, { id: "salvos", nome: "Salvos", icone: "estrela" }, { id: "compartilhar", nome: "Compartilhar", icone: "compartilhar" }] },
   { id: "inicio", nome: "Início", icone: "tela", partes: [{ id: "grade", nome: "Disposição", icone: "grade" }, { id: "icones", nome: "Ícones", icone: "forma" }, { id: "superficie", nome: "Superfície", icone: "superficie" }, { id: "dock", nome: "Dock", icone: "dock" }, { id: "pastas", nome: "Pastas", icone: "pasta" }, { id: "musica", nome: "Música", icone: "nota" }] },
   { id: "categorias", nome: "Categorias", icone: "pasta", partes: [{ id: "modo", nome: "Tela inicial", icone: "tela" }, { id: "lista", nome: "Suas categorias", icone: "lista" }] },
   { id: "apps", nome: "Aplicativos", icone: "gaveta", partes: [{ id: "gaveta", nome: "Disposição", icone: "gaveta" }, { id: "geral", nome: "Geral", icone: "ajustes" }, { id: "icones", nome: "Ícones", icone: "forma" }, { id: "ocultos", nome: "Ocultos", icone: "ocultar" }] },
-  { id: "papel", nome: "Papel de parede", icone: "papel", partes: [{ id: "escolha", nome: "Escolha", icone: "papel" }, { id: "luz", nome: "Luz do dia", icone: "tema" }, { id: "favoritos", nome: "Favoritos", icone: "ok" }, { id: "fontes", nome: "Fontes", icone: "papel" }, { id: "geral", nome: "Geral", icone: "ajustes" }, { id: "ajustes", nome: "Editor", icone: "ajustes" }] },
   { id: "widgets", nome: "Widgets", icone: "widgets", partes: [{ id: "adicionar", nome: "Adicionar", icone: "mais" }, { id: "gerenciar", nome: "Gerenciar", icone: "lista" }, { id: "geral", nome: "Geral", icone: "ajustes" }] },
   { id: "config", nome: "Configurações", icone: "engrenagem", partes: [{ id: "conta", nome: "Conta", icone: "social" }, { id: "geral", nome: "Geral", icone: "ajustes" }, { id: "acessibilidade", nome: "Acessibilidade", icone: "olho" }, { id: "gestos", nome: "Gestos", icone: "gesto" }, { id: "menu", nome: "Menu", icone: "grade" }, { id: "atalhos", nome: "Atalhos", icone: "nota" }, { id: "privacidade", nome: "Privacidade", icone: "olho" }, { id: "backup", nome: "Backup", icone: "backup" }, { id: "seguro", nome: "Espaço seguro", icone: "cofre" }, { id: "padrao", nome: "Launcher", icone: "casa" }, { id: "sobre", nome: "Sobre", icone: "info" }] },
 ];
-const ENTRADA: Record<string, [Secao, string]> = { visual: ["visual", "fundo"], temas: ["visual", "fundo"], widgets: ["widgets", "adicionar"], papel: ["papel", "escolha"], icones: ["inicio", "icones"], inicio: ["inicio", "grade"], categorias: ["categorias", "lista"] };
+const ENTRADA: Record<string, [Secao, string]> = { visual: ["visual", "fundo"], temas: ["visual", "fundo"], widgets: ["widgets", "adicionar"], papel: ["visual", "papel"], icones: ["inicio", "icones"], inicio: ["inicio", "grade"], categorias: ["categorias", "lista"] };
 
 const CORES = ["#22d3ee", "#38bdf8", "#8ab4ff", "#a78bfa", "#e879f9", "#f472b6", "#fb7185", "#fb923c", "#fbbf24", "#a3e635", "#34d399", "#2dd4bf", "#ffffff"];
 const FUNDOS_ESCUROS = ["#000000", "#05070d", "#0b1020", "#12081a", "#14080a", "#04100b", "#101010", "#1a1033"];
@@ -415,7 +414,7 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
             : <ul className="space-y-1">{ocultos.map((a) => <li key={a.pacote} className="flex items-center justify-between gap-3"><span className="min-w-0 truncate">{a.nome}</span><Botao onClick={() => aoMudar((b) => mostrar(b, a.pacote))}><Icone nome="mostrar" tam={18} />Mostrar</Botao></li>)}</ul>}
         </Cartao>
       );
-      case "papel/escolha": return (
+      case "visual/papel": return (
         <div className="space-y-4">
           <div className="flex flex-wrap gap-3">
             <Botao variante="primario" onClick={() => void daGaleria()}><Icone nome="papel" tam={18} />Escolher da galeria</Botao>
@@ -429,7 +428,7 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
           </Cartao>
         </div>
       );
-      case "papel/luz": return (
+      case "visual/papel-luz": return (
         <div className="space-y-4">
           <Cartao titulo="Luz do dia">
             <p className="mb-3 text-sm text-suave">O papel recebe a cor da luz do sol de agora: quente ao amanhecer, clara ao meio-dia, dourada ao entardecer e azulada à noite.</p>
@@ -437,7 +436,7 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
           </Cartao>
         </div>
       );
-      case "papel/favoritos": return (
+      case "visual/papel-favoritos": return (
         <div className="space-y-4">
           <Cartao titulo={`Favoritos (${favoritos.length} de ${MAX_PAPEIS_FAV})`}>
             {favoritos.length === 0 ? <p className="text-sm text-suave">Ainda não há favoritos. Guarde o papel que você está usando para voltar a ele com um toque.</p>
@@ -450,16 +449,16 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
           </Cartao>
         </div>
       );
-      case "papel/fontes": return (
+      case "visual/papel-fontes": return (
         <div className="space-y-4">
           <Cartao titulo="Carregar fotos"><p className="mb-3 text-sm text-suave">Escolha uma imagem da galeria do aparelho.</p><Botao onClick={() => void daGaleria()}><Icone nome="papel" tam={18} />Escolher da galeria</Botao></Cartao>
-          <Cartao titulo="Papéis da Vetorial"><p className="mb-3 text-sm text-suave">Degradês prontos, na aba Escolha.</p><Botao onClick={() => setParte("escolha")}>Ver papéis prontos</Botao></Cartao>
+          <Cartao titulo="Papéis da Vetorial"><p className="mb-3 text-sm text-suave">Degradês prontos, na aba Escolha.</p><Botao onClick={() => setParte("papel")}>Ver papéis prontos</Botao></Cartao>
           <Cartao titulo="Aplicar no Android"><p className="mb-3 text-sm text-suave">Usa o papel atual também fora do V-Space.</p>
             <div className="flex flex-wrap gap-2"><Botao onClick={() => void aplicarAndroid("inicio")}>Tela inicial</Botao><Botao onClick={() => void aplicarAndroid("bloqueio")}>Tela de bloqueio</Botao><Botao onClick={() => void aplicarAndroid("ambas")}>Ambas</Botao></div>
           </Cartao>
         </div>
       );
-      case "papel/geral": return (
+      case "visual/papel-geral": return (
         <div className="space-y-4">
           <Cartao><Linha titulo="Papel de parede diário" texto="Troca o papel por um dos favoritos uma vez por dia."><Interruptor rotulo="Papel de parede diário" ligado={t.papelDiario} aoMudar={(v) => aoMudar((b) => ajustarTema(b, { papelDiario: v }))} /></Linha></Cartao>
           <Cartao titulo="Aplicar papel de parede a">
@@ -467,7 +466,7 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
           </Cartao>
         </div>
       );
-      case "papel/ajustes": return t.fundo === "foto" && papel ? (
+      case "visual/papel-editor": return t.fundo === "foto" && papel ? (
         <Cartao titulo="Ajustes">
           <label className="mb-3 block text-sm text-suave">Desfoque
             <input type="range" aria-label="Desfoque" className="mt-1 w-full" min={DESFOQUE.min} max={DESFOQUE.max} value={t.desfoque} onChange={(ev) => aoMudar((b) => ajustarTema(b, { desfoque: Number(ev.target.value) }))} />
@@ -486,7 +485,7 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
           </label>
           <div className="mt-4"><Linha titulo="Escurecer papel claro" texto="Se a foto for clara, o V-Space escurece um pouco por cima para o texto continuar legível."><Interruptor rotulo="Escurecer papel claro automaticamente" ligado={banco.acessibilidade.escurecerPapelClaro} aoMudar={(v) => aoMudar((b) => ({ ...b, acessibilidade: { ...b.acessibilidade, escurecerPapelClaro: v } }))} /></Linha></div>
         </Cartao>
-      ) : <p className="text-sm text-suave">Escolha um papel de parede primeiro (parte “Escolha”) para ajustar o desfoque e o escurecimento.</p>;
+      ) : <p className="text-sm text-suave">Escolha um papel de parede primeiro (parte “Papel de parede”) para ajustar o desfoque e o escurecimento.</p>;
       case "widgets/adicionar": return (
         <div className="galeria-grade">
           <div className="galeria-aviso">
@@ -580,17 +579,26 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
       );
       case "config/gestos": return (
         <div className="space-y-4">
-          <Cartao titulo="Orbe de atalhos">
-            <Linha titulo="Abrir ao segurar um espaço vazio" texto="Uma roda de atalhos aparece embaixo do dedo. Desligado, segurar abre o menu direto."><Interruptor rotulo="Orbe de atalhos" ligado={banco.orbe.ligado} aoMudar={(v) => aoMudar((b) => ({ ...b, orbe: { ...b.orbe, ligado: v } }))} /></Linha>
+          <Cartao titulo="Orbit de atalhos">
+            <Linha titulo="Abrir ao segurar um espaço vazio" texto="Os atalhos aparecem embaixo do dedo, no modelo escolhido. Desligado, segurar abre o menu direto."><Interruptor rotulo="Orbit de atalhos" ligado={banco.orbe.ligado} aoMudar={(v) => aoMudar((b) => ({ ...b, orbe: { ...b.orbe, ligado: v } }))} /></Linha>
             {banco.orbe.ligado && <>
               <p className="mb-2 mt-3 text-sm text-suave">Tempo segurando</p>
               <Seletor<"1" | "2"> rotulo="Tempo segurando" valor={banco.orbe.espera === 2000 ? "2" : "1"} opcoes={[{ id: "1", nome: "1 segundo" }, { id: "2", nome: "2 segundos" }]} aoMudar={(v) => aoMudar((b) => ({ ...b, orbe: { ...b.orbe, espera: v === "2" ? 2000 : 1000 } }))} />
-              <p className="mb-2 mt-4 text-sm text-suave">Atalhos da roda (de {MIN_ORBE} a {MAX_ORBE}; o Menu fica sempre)</p>
-              <div role="group" aria-label="Atalhos da roda" className="flex flex-wrap gap-3">
+              <p className="mb-2 mt-4 text-sm text-suave">Modelo do Orbit</p>
+              <div className="orbe-modelos" role="group" aria-label="Modelo do Orbit">
+                {MODELOS_ORBE.map((m: ModeloOrbe) => (
+                  <button key={m} type="button" className="orbe-modelo" data-modelo={m} aria-pressed={banco.orbe.modelo === m} onClick={() => aoMudar((b) => ({ ...b, orbe: { ...b.orbe, modelo: m } }))}>
+                    <span className="orbe-modelo-desenho" aria-hidden>{Array.from({ length: 7 }, (_, i) => <i key={i} />)}</span>
+                    <strong>{MODELOS_ORBE_NOMES[m].nome}</strong><small>{MODELOS_ORBE_NOMES[m].texto}</small>
+                  </button>
+                ))}
+              </div>
+              <p className="mb-2 mt-4 text-sm text-suave">Atalhos do Orbit (de {MIN_ORBE} a {MAX_ORBE}; Menu e Configurações ficam sempre)</p>
+              <div role="group" aria-label="Atalhos do Orbit" className="flex flex-wrap gap-3">
                 {ACOES_ORBE.map((a) => {
                   const sel = banco.orbe.atalhos.includes(a);
                   const n = banco.orbe.atalhos.length;
-                  return <button key={a} type="button" aria-pressed={sel} disabled={a === "menu" || (sel ? n <= MIN_ORBE : n >= MAX_ORBE)} onClick={() => aoMudar((b) => ({ ...b, orbe: limparOrbe({ ...b.orbe, atalhos: sel ? b.orbe.atalhos.filter((x) => x !== a) : [...b.orbe.atalhos, a] }) }))}
+                  return <button key={a} type="button" aria-pressed={sel} disabled={a === "menu" || a === "configuracoes" || (sel ? n <= MIN_ORBE : n >= MAX_ORBE)} onClick={() => aoMudar((b) => ({ ...b, orbe: limparOrbe({ ...b.orbe, atalhos: sel ? b.orbe.atalhos.filter((x) => x !== a) : [...b.orbe.atalhos, a] }) }))}
                     className={`flex min-h-11 items-center gap-2 rounded-[var(--raio-botao,0.75rem)] border-2 px-4 text-sm ${sel ? "border-neon bg-neon/25 font-bold text-white" : "border-white/20 bg-white/5 text-texto disabled:opacity-40"}`}>
                     {sel && <span className="text-neon"><Icone nome="ok" tam={16} /></span>}{ORBE_NOMES[a].nome}
                   </button>;
@@ -697,8 +705,17 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
           </Cartao>
           <Cartao titulo="Barra de categorias">
             <Seletor<Trilho> rotulo="Posição da barra de categorias" valor={banco.trilho} opcoes={[{ id: "lateral", nome: "Na lateral" }, { id: "inferior", nome: "Embaixo" }]} aoMudar={(v) => aoMudar((b) => ({ ...b, trilho: v }))} />
+            <p className="mb-2 mt-4 text-sm text-suave">Movimento da barra (toque vai direto; segure e corra o dedo para trocar de pasta)</p>
+            <div className="trilho-modelos" role="group" aria-label="Movimento da barra de categorias">
+              {MOVIMENTOS_TRILHO.map((m: MovimentoTrilho) => (
+                <button key={m} type="button" className="trilho-modelo" data-modelo={m} aria-pressed={banco.trilhoMovimento === m} onClick={() => aoMudar((b) => ({ ...b, trilhoMovimento: m }))}>
+                  <span className="trilho-modelo-desenho" aria-hidden><i /><i /><i /></span>
+                  <strong>{{ onda: "Onda", salto: "Salto", pilula: "Pílula" }[m]}</strong>
+                  <small>{{ onda: "Segurar cresce e ondula onde está o dedo", salto: "A pasta ativa salta num círculo elevado", pilula: "Uma pílula clara desliza atrás do ícone" }[m]}</small>
+                </button>
+              ))}
+            </div>
             <p className="mb-2 mt-4 text-sm text-suave">Nome embaixo do ícone</p>
-            <Seletor<TrilhoRotulos> rotulo="Nomes no trilho de categorias" valor={banco.trilhoRotulos} opcoes={[{ id: "sempre", nome: "Sempre" }, { id: "ativa", nome: "Só na aberta" }, { id: "nunca", nome: "Nunca" }]} aoMudar={(v) => aoMudar((b) => ({ ...b, trilhoRotulos: v }))} />
           </Cartao>
           <Cartao><Linha titulo="Vibrar ao segurar" texto="Uma vibração curta quando o aperto longo abre um menu."><Interruptor rotulo="Vibrar ao segurar" ligado={banco.vibrar} aoMudar={(v) => aoMudar((b) => ({ ...b, vibrar: v }))} /></Linha></Cartao>
           <Cartao><Linha titulo="Relógio" texto="Hora e data no alto da tela inicial."><Interruptor rotulo="Relógio da tela inicial" ligado={banco.relogio} aoMudar={(v) => aoMudar((b) => ({ ...b, relogio: v }))} /></Linha></Cartao>

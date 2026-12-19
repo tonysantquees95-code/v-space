@@ -31,22 +31,37 @@ export type AcaoGesto = "nada" | "gaveta" | "pesquisa" | "estudio" | "seguro" | 
 export const ACOES_GESTO: AcaoGesto[] = ["nada", "gaveta", "pesquisa", "estudio", "seguro", "bloquear"];
 export interface Gestos { baixo: AcaoGesto; duplo: AcaoGesto; doisCima: AcaoGesto; doisBaixo: AcaoGesto }
 export const GESTOS_PADRAO: Gestos = { baixo: "nada", duplo: "nada", doisCima: "nada", doisBaixo: "seguro" };
-/** Orbe: atalhos em roda que abrem ao segurar um espaço vazio. "menu" sempre entra, para nada ficar escondido. */
-export const ACOES_ORBE = ["menu", "gaveta", "pesquisa", "widgets", "papel", "estudio", "organizar", "bloquear", "seguro"] as const;
+/** Orbe (Orbit): atalhos que abrem ao segurar um espaço vazio. Menu e Configurações sempre entram. */
+export const ACOES_ORBE = ["menu", "gaveta", "pesquisa", "widgets", "papel", "estudio", "configuracoes", "organizar", "bloquear", "seguro"] as const;
 export type AcaoOrbe = (typeof ACOES_ORBE)[number];
-export const MIN_ORBE = 3, MAX_ORBE = 8;
-export interface Orbe { ligado: boolean; espera: 1000 | 2000; atalhos: AcaoOrbe[] }
-export const orbePadrao = (): Orbe => ({ ligado: true, espera: 1000, atalhos: ["menu", "pesquisa", "gaveta", "widgets", "papel", "estudio"] });
+export const MODELOS_ORBE = ["direcional", "roda", "leque", "lista", "grade"] as const;
+export type ModeloOrbe = (typeof MODELOS_ORBE)[number];
+export const MIN_ORBE = 4, MAX_ORBE = 9;
+export interface Orbe { ligado: boolean; espera: 1000 | 2000; modelo: ModeloOrbe; atalhos: AcaoOrbe[] }
+export const orbePadrao = (): Orbe => ({ ligado: true, espera: 1000, modelo: "roda", atalhos: ["menu", "pesquisa", "gaveta", "widgets", "estudio", "configuracoes"] });
 export function limparOrbe(x: unknown): Orbe {
   const p = orbePadrao();
   if (!x || typeof x !== "object") return p;
   const o = x as Record<string, unknown>;
   let atalhos = Array.isArray(o.atalhos) ? [...new Set(o.atalhos.filter((a): a is AcaoOrbe => (ACOES_ORBE as readonly unknown[]).includes(a)))] : p.atalhos;
-  if (!atalhos.includes("menu")) atalhos = ["menu", ...atalhos];
+  for (const fixa of ["menu", "configuracoes"] as AcaoOrbe[]) if (!atalhos.includes(fixa)) atalhos = [...atalhos, fixa];
   atalhos = atalhos.slice(0, MAX_ORBE);
-  return { ligado: o.ligado !== false, espera: o.espera === 2000 ? 2000 : 1000, atalhos: atalhos.length < MIN_ORBE ? p.atalhos : atalhos };
+  for (const fixa of ["menu", "configuracoes"] as AcaoOrbe[]) if (!atalhos.includes(fixa)) atalhos = [...atalhos.slice(0, MAX_ORBE - 1), fixa];
+  const modelo = (MODELOS_ORBE as readonly unknown[]).includes(o.modelo) ? (o.modelo as ModeloOrbe) : p.modelo;
+  return { ligado: o.ligado !== false, espera: o.espera === 2000 ? 2000 : 1000, modelo, atalhos: atalhos.length < MIN_ORBE ? p.atalhos : atalhos };
+}
+/** Direcional: a ação na direção do arrasto (mesmos ângulos da Roda, primeira opção no alto).
+ *  Arrasto curto (perto do centro) não escolhe nada: soltar ali mantém o Orbit aberto. */
+export function acaoNaDirecao(atalhos: readonly AcaoOrbe[], dx: number, dy: number, minimo = 44): AcaoOrbe | null {
+  if (!atalhos.length || Math.hypot(dx, dy) < minimo) return null;
+  const volta = Math.PI * 2;
+  const angulo = ((Math.atan2(dy, dx) + Math.PI / 2) % volta + volta) % volta;
+  return atalhos[Math.round((angulo / volta) * atalhos.length) % atalhos.length]!;
 }
 export type Trilho = "lateral" | "inferior";
+/** Movimento do trilho de categorias: onda (segurar ondula), salto (círculo elevado com entalhe) ou pílula deslizante. */
+export const MOVIMENTOS_TRILHO = ["onda", "salto", "pilula"] as const;
+export type MovimentoTrilho = (typeof MOVIMENTOS_TRILHO)[number];
 export type TrilhoRotulos = "sempre" | "ativa" | "nunca";
 export const TRILHO_ROTULOS: readonly TrilhoRotulos[] = ["sempre", "ativa", "nunca"];
 export interface Acessibilidade { fonte: 100 | 115 | 130; movimento: "sistema" | "reduzido"; contraste: "normal" | "alto"; escurecerPapelClaro: boolean }
@@ -209,7 +224,7 @@ export interface Banco {
   prefsWidgets: PrefsWidgets;
   /** controles do mini-player de música */
   musicaOpc: MusicaOpc;
-  orbe: Orbe; trilho: Trilho; trilhoRotulos: TrilhoRotulos; acessibilidade: Acessibilidade; visual: Visual;
+  orbe: Orbe; trilho: Trilho; trilhoRotulos: TrilhoRotulos; trilhoMovimento: MovimentoTrilho; acessibilidade: Acessibilidade; visual: Visual;
   modo: ModoInicio; categorias: Categoria[]; atribuidos: Record<string, string>; manuais: string[]; favoritos: string[];
 }
 
@@ -323,7 +338,7 @@ export const nomeLimpo = (v: unknown, padrao = ""): string => String(v ?? "").re
 
 export const temaPadrao = (): Tema => ({ ...TEMAS[0]! });
 export const layoutVazio = (): Layout => ({ colunas: 4, linhas: 5, paginas: [[]], dock: [], pastas: [] });
-export const bancoPadrao = (): Banco => ({ v: 1, tema: temaPadrao(), layout: layoutVazio(), ocultos: [], relogio: true, widgets: [], gesto: "gaveta", bloqueado: false, musica: true, faixa: true, seguro: [], gestos: { ...GESTOS_PADRAO }, vibrar: true, menuOculto: [], prefsWidgets: { ...PREFS_WIDGETS_PADRAO }, musicaOpc: { ...MUSICA_OPC_PADRAO }, modo: "categorias", categorias: CATEGORIAS_PADRAO.map((c) => ({ ...c })), atribuidos: {}, manuais: [], favoritos: [], orbe: orbePadrao(), trilho: "lateral", trilhoRotulos: "ativa", acessibilidade: { ...ACESSIBILIDADE_PADRAO }, visual: visualPadrao() });
+export const bancoPadrao = (): Banco => ({ v: 1, tema: temaPadrao(), layout: layoutVazio(), ocultos: [], relogio: true, widgets: [], gesto: "gaveta", bloqueado: false, musica: true, faixa: true, seguro: [], gestos: { ...GESTOS_PADRAO }, vibrar: true, menuOculto: [], prefsWidgets: { ...PREFS_WIDGETS_PADRAO }, musicaOpc: { ...MUSICA_OPC_PADRAO }, modo: "categorias", categorias: CATEGORIAS_PADRAO.map((c) => ({ ...c })), atribuidos: {}, manuais: [], favoritos: [], orbe: orbePadrao(), trilho: "lateral", trilhoRotulos: "ativa", trilhoMovimento: "onda", acessibilidade: { ...ACESSIBILIDADE_PADRAO }, visual: visualPadrao() });
 
 /**
  * Padrão opinativo pronto: categorias com trilho lateral e rótulo na ativa, orbe ligado, gestos e avisos no recomendado.
@@ -433,7 +448,7 @@ export function limparBanco(x: unknown): Banco {
   const favoritos: string[] = [];
   for (const a of Array.isArray(b.favoritos) ? b.favoritos : []) if (ehPacote(a) && !favoritos.includes(a) && favoritos.length < MAX_FAVORITOS) favoritos.push(a);
 
-  return { v: 1, visual: limparVisual(b.visual), orbe: limparOrbe(b.orbe), trilho: b.trilho === "inferior" ? "inferior" : "lateral", trilhoRotulos: escolha(b.trilhoRotulos, TRILHO_ROTULOS, "ativa"), acessibilidade: limparAcessibilidade(b.acessibilidade), modo: escolha(b.modo, MODOS, "categorias"), categorias, atribuidos, manuais, favoritos, tema: limparTema(b.tema), layout: { colunas, linhas, paginas: repaginado, dock, pastas }, ocultos, relogio: typeof b.relogio === "boolean" ? b.relogio : true, widgets: limparWidgets(b.widgets), gesto: escolha(b.gesto, GESTOS, "gaveta"), bloqueado: b.bloqueado === true, musica: b.musica !== false, faixa: b.faixa !== false, seguro: Array.from(new Set((Array.isArray(b.seguro) ? b.seguro : []).filter((a): a is string => ehPacote(a)))).slice(0, 60), gestos: limparGestos(b.gestos), prefsWidgets: limparPrefsWidgets(b.prefsWidgets), musicaOpc: limparMusicaOpc(b.musicaOpc), vibrar: b.vibrar !== false, menuOculto: Array.from(new Set((Array.isArray(b.menuOculto) ? b.menuOculto : []).filter((m): m is string => (ITENS_MENU as readonly string[]).includes(m as string)))) };
+  return { v: 1, visual: limparVisual(b.visual), orbe: limparOrbe(b.orbe), trilho: b.trilho === "inferior" ? "inferior" : "lateral", trilhoRotulos: escolha(b.trilhoRotulos, TRILHO_ROTULOS, "ativa"), trilhoMovimento: escolha(b.trilhoMovimento, MOVIMENTOS_TRILHO, "onda"), acessibilidade: limparAcessibilidade(b.acessibilidade), modo: escolha(b.modo, MODOS, "categorias"), categorias, atribuidos, manuais, favoritos, tema: limparTema(b.tema), layout: { colunas, linhas, paginas: repaginado, dock, pastas }, ocultos, relogio: typeof b.relogio === "boolean" ? b.relogio : true, widgets: limparWidgets(b.widgets), gesto: escolha(b.gesto, GESTOS, "gaveta"), bloqueado: b.bloqueado === true, musica: b.musica !== false, faixa: b.faixa !== false, seguro: Array.from(new Set((Array.isArray(b.seguro) ? b.seguro : []).filter((a): a is string => ehPacote(a)))).slice(0, 60), gestos: limparGestos(b.gestos), prefsWidgets: limparPrefsWidgets(b.prefsWidgets), musicaOpc: limparMusicaOpc(b.musicaOpc), vibrar: b.vibrar !== false, menuOculto: Array.from(new Set((Array.isArray(b.menuOculto) ? b.menuOculto : []).filter((m): m is string => (ITENS_MENU as readonly string[]).includes(m as string)))) };
 }
 
 /** Reparte os itens em páginas de `capacidade`, sem buracos. Sempre devolve pelo menos uma página. */

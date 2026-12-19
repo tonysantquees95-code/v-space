@@ -1,5 +1,5 @@
 import { escurecimentoDoPapel, luzDoPapel, medirLuminanciaPapel } from "../papel";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DICAS, lerDicasVistas, marcarDicaVista, marcarTodasDicasVistas, proximaDica, type DicaId } from "../dicas";
 import { assinarRelogio } from "../selos";
 import { CATEGORIAS_PADRAO, type AcaoGesto, type AppInfo, type Banco } from "../dados.ts";
@@ -74,7 +74,115 @@ function CorpoCategorias(props: Props) {
   const ordem = ["inicio", ...visiveis.map((c) => c.id)];
   const arrasto = useRef<{ x: number; y: number } | null>(null);
   const trocar = (delta: 1 | -1) => { const k = ordem.indexOf(aba); const n = ordem[k + delta]; if (n) { marcarDicaVista("categorias"); setAba(n); } };
-  const rotuloCurto = (nome: string) => nome.split(/\s+/)[0] ?? nome;
+  // Trilho fininho, só ícone: tocar vai direto (com transição); segurar faz a barra crescer
+  // e, correndo o dedo pela lateral, ela ondula/amplia onde está o dedo (efeito dock),
+  // mudando de pasta ao vivo. O nome aparece numa pílula só durante a onda.
+  const lateral = banco.trilho === "lateral";
+  const itensTrilho = [
+    { id: "inicio", nome: "Favoritos", icone: "estrela" as const, cor: undefined as string | undefined, acao: false },
+    ...visiveis.map((c) => ({ id: c.id, nome: c.nome, icone: c.icone, cor: c.cor, acao: false })),
+    ...(pode ? [{ id: "@nova", nome: "Nova categoria", icone: "mais" as const, cor: undefined, acao: true }] : []),
+    { id: "@ia", nome: "Organizar com IA", icone: "brilho" as const, cor: undefined, acao: true },
+    { id: "@buscar", nome: "Pesquisar apps", icone: "pesquisa" as const, cor: undefined, acao: true },
+    { id: "@estudio", nome: "Estúdio", icone: "engrenagem" as const, cor: undefined, acao: true },
+  ];
+  const [onda, setOnda] = useState<{ foco: string; pos: number } | null>(null);
+  // Modelos de movimento do trilho (Estúdio › Configurações › Geral): onda (padrão), salto e pílula.
+  // Salto/pílula têm um indicador viajante (círculo elevado com entalhe / cápsula) que carrega o ícone
+  // da pasta ativa, viaja ao trocar e acompanha o dedo ao correr pela lateral.
+  const movimento = banco.trilhoMovimento ?? "onda";
+  const focoTrilho = onda?.foco ?? aba;
+  const itemFoco = itensTrilho.find((i) => i.id === focoTrilho);
+  const navTrilhoRef = useRef<HTMLElement | null>(null);
+  const ladoRef = useRef<HTMLDivElement | null>(null);
+  const [indicador, setIndicador] = useState<{ x: number; y: number; ex: number; ey: number } | null>(null);
+  const medirIndicador = () => {
+    const nav = navTrilhoRef.current, lado = ladoRef.current;
+    if (!nav || !lado || movimento === "onda" || !itemFoco) { setIndicador(null); return; }
+    const el = nav.querySelector<HTMLElement>(`[data-trilho-id="${CSS.escape(focoTrilho)}"]`);
+    if (!el) { setIndicador(null); return; }
+    const r = el.getBoundingClientRect(), l = lado.getBoundingClientRect(), n = nav.getBoundingClientRect();
+    // correndo o dedo, o indicador acompanha a posição do dedo (limitada ao trilho); parado, encaixa no item
+    const limite = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+    const cx = onda && !lateral ? limite(onda.pos, n.left + 24, n.right - 24) : r.left + r.width / 2;
+    const cy = onda && lateral ? limite(onda.pos, n.top + 24, n.bottom - 24) : r.top + r.height / 2;
+    setIndicador({ x: cx - l.left, y: cy - l.top, ex: cx - n.left, ey: cy - n.top });
+  };
+  useLayoutEffect(medirIndicador, [movimento, focoTrilho, onda?.pos, lateral, itensTrilho.length, aba]);
+  useEffect(() => {
+    const aoRedimensionar = () => medirIndicador();
+    window.addEventListener("resize", aoRedimensionar);
+    return () => window.removeEventListener("resize", aoRedimensionar);
+  });
+  const ondaRef = useRef<{ timer: number; ativo: boolean; x: number; y: number; suprimirAte: number }>({ timer: 0, ativo: false, x: 0, y: 0, suprimirAte: 0 });
+  const centrosRef = useRef<Map<string, number>>(new Map());
+  const medirCentros = (nav: HTMLElement) => {
+    centrosRef.current.clear();
+    nav.querySelectorAll<HTMLElement>("[data-trilho-id]").forEach((el) => {
+      const r = el.getBoundingClientRect();
+      centrosRef.current.set(el.dataset.trilhoId!, lateral ? r.top + r.height / 2 : r.left + r.width / 2);
+    });
+  };
+  const focoNaPosicao = (pos: number) => {
+    let melhor: string | null = null, dist = Infinity;
+    centrosRef.current.forEach((centro, id) => { const d = Math.abs(centro - pos); if (d < dist) { dist = d; melhor = id; } });
+    return melhor;
+  };
+  const aplicarFoco = (id: string | null, pos: number) => {
+    if (!id) return;
+    setOnda({ foco: id, pos });
+    const item = itensTrilho.find((i) => i.id === id);
+    if (item && !item.acao && id !== aba) { marcarDicaVista("categorias"); setAba(id); }
+  };
+  const executarAcaoTrilho = (id: string) => {
+    if (id === "@nova") (aoNovaCategoria ?? nada)();
+    else if (id === "@ia") (aoOrganizar ?? nada)();
+    else if (id === "@buscar") aoGaveta(true);
+    else if (id === "@estudio") props.aoEstudio();
+  };
+  const eventosTrilho = {
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+      if (e.button > 0) return;
+      const nav = e.currentTarget, pos = lateral ? e.clientY : e.clientX, id = e.pointerId;
+      ondaRef.current.x = e.clientX; ondaRef.current.y = e.clientY;
+      window.clearTimeout(ondaRef.current.timer);
+      ondaRef.current.timer = window.setTimeout(() => {
+        ondaRef.current.ativo = true;
+        try { nav.setPointerCapture(id); navigator.vibrate?.(12); } catch { /* sem captura/vibração */ }
+        medirCentros(nav);
+        aplicarFoco(focoNaPosicao(pos), pos);
+      }, 240);
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
+      const pos = lateral ? e.clientY : e.clientX;
+      if (!ondaRef.current.ativo) {
+        if (Math.hypot(e.clientX - ondaRef.current.x, e.clientY - ondaRef.current.y) > 14) window.clearTimeout(ondaRef.current.timer);
+        return;
+      }
+      medirCentros(e.currentTarget);
+      aplicarFoco(focoNaPosicao(pos), pos);
+    },
+    onPointerUp: () => {
+      window.clearTimeout(ondaRef.current.timer);
+      if (!ondaRef.current.ativo) return;
+      ondaRef.current.ativo = false;
+      ondaRef.current.suprimirAte = Date.now() + 350;
+      const foco = onda?.foco;
+      setOnda(null);
+      if (foco) executarAcaoTrilho(foco);
+    },
+    onPointerCancel: () => { window.clearTimeout(ondaRef.current.timer); ondaRef.current.ativo = false; setOnda(null); },
+    onClickCapture: (e: React.MouseEvent) => { if (Date.now() < ondaRef.current.suprimirAte) { e.preventDefault(); e.stopPropagation(); } },
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  };
+  const estiloOnda = (id: string): React.CSSProperties | undefined => {
+    if (!onda || movimento !== "onda") return undefined;
+    const centro = centrosRef.current.get(id);
+    if (centro === undefined) return undefined;
+    const d = Math.abs(centro - onda.pos);
+    const escala = 1 + (lateral ? 0.62 : 0.35) * Math.exp(-((d / 58) ** 2));
+    return { transform: `scale(${escala})`, zIndex: Math.round(escala * 10) };
+  };
   return (
     <div className="cat-area" data-trilho={banco.trilho}
       onTouchStart={(e) => { const c = e.touches[0]!; arrasto.current = (e.target as Element).closest?.(".widgets-area, .widget-acoes, .lado") ? null : { x: c.clientX, y: c.clientY }; }}
@@ -84,11 +192,11 @@ function CorpoCategorias(props: Props) {
         <div className="cat-rolagem" {...eventosVazio}>
           <div className="cat-baixo" {...eventosVazio}>
             {ativa ? (
-              <header className="cat-cabeca"><h2 className="cat-titulo" style={ativa.cor ? { color: ativa.cor } : undefined}>{ativa.nome}</h2><p className="cat-sub">{lista.length} {lista.length === 1 ? "app" : "apps"}{ativa.conteudo === "mais-usados" && !lista.length ? " · abra apps pelo V-Space e eles aparecem aqui" : ""}</p></header>
+              <header className="cat-cabeca cat-abre" key={`cab-${aba}`}><h2 className="cat-titulo" style={ativa.cor ? { color: ativa.cor } : undefined}>{ativa.nome}</h2><p className="cat-sub">{lista.length} {lista.length === 1 ? "app" : "apps"}{ativa.conteudo === "mais-usados" && !lista.length ? " · abra apps pelo V-Space e eles aparecem aqui" : ""}</p></header>
             ) : (
               <><AreaWidgets widgets={banco.widgets} bloqueado={banco.bloqueado} aoMudar={props.aoMudarWidgets ?? nada} /><MiniPlayer ligado={banco.musica} aoAbrirApp={aoAbrirApp} opc={banco.musicaOpc} /><h2 className="cat-secao">Favoritos</h2></>
             )}
-            <div className="cat-grade" {...eventosVazio}>
+            <div className="cat-grade cat-abre" key={`grade-${aba}`} {...eventosVazio}>
           {lista.map((a) => <IconeApp key={a.pacote} app={a} rotulo={t.rotulos} className="app-cel" aoAbrir={() => aoAbrirApp(a.pacote)} aoLonga={() => (ativa ? (aoMenuCategoria ?? nada) : (aoMenuFavorito ?? nada))(a.pacote)} />)}
           {pode && !ehDinamica(ativa ?? undefined) && <button type="button" className="app-cel" onClick={() => (ativa ? (aoAdicionarNaCategoria ?? nada)(ativa.id) : (aoAdicionarFavorito ?? nada)())} aria-label={ativa ? `Adicionar apps a ${ativa.nome}` : "Adicionar favoritos"}>
             <span className="glifo glifo-adiciona" aria-hidden><Icone nome="mais" tam={26} /></span>{t.rotulos && <span className="app-rotulo">Adiciona</span>}
@@ -98,16 +206,25 @@ function CorpoCategorias(props: Props) {
           </div>
         </div>
       </div>
-      <div className="lado">
+      <div className="lado" ref={ladoRef}>
       <FaixaAtalhos banco={banco} widgets={banco.widgets} vertical={banco.trilho === "lateral"} />
-      <nav className="trilho" aria-label="Categorias" data-rotulos={banco.trilhoRotulos}>
-        <button type="button" className="trilho-item" aria-pressed={aba === "inicio"} aria-label="Favoritos e widgets" onClick={() => setAba("inicio")}><Icone nome="estrela" tam={22} /><span className="trilho-rotulo" aria-hidden>Favoritos</span></button>
-        {visiveis.map((c) => <button key={c.id} type="button" className="trilho-item" style={c.cor ? ({ "--cor-cat": c.cor } as React.CSSProperties) : undefined} data-cor={!!c.cor} aria-pressed={aba === c.id} aria-label={`${c.nome}, ${cont[c.id] ?? 0} apps`} onClick={() => setAba(c.id)}><Icone nome={c.icone} tam={22} /><span className="trilho-rotulo" aria-hidden>{rotuloCurto(c.nome)}</span></button>)}
-        {pode && <button type="button" className="trilho-item trilho-tracejado" aria-label="Nova categoria" onClick={aoNovaCategoria ?? nada}><Icone nome="mais" tam={20} /><span className="trilho-rotulo" aria-hidden>Nova</span></button>}
-        <button type="button" className="trilho-item" aria-label="Organizar com IA" onClick={aoOrganizar ?? nada}><Icone nome="brilho" tam={22} /><span className="trilho-rotulo" aria-hidden>IA</span></button>
-        <button type="button" className="trilho-item" aria-label="Pesquisar apps" onClick={() => aoGaveta(true)}><Icone nome="pesquisa" tam={22} /><span className="trilho-rotulo" aria-hidden>Buscar</span></button>
-        <button type="button" className="trilho-item" aria-label="Abrir o Estúdio" onClick={props.aoEstudio}><Icone nome="engrenagem" tam={22} /><span className="trilho-rotulo" aria-hidden>Estúdio</span></button>
+      <nav ref={navTrilhoRef} className={`trilho${onda && movimento === "onda" ? " trilho-onda" : ""}${onda ? " trilho-correndo" : ""}`} data-movimento={movimento} data-posicao={banco.trilho}
+        style={movimento === "salto" && indicador ? ({ "--entalhe-x": `${indicador.ex}px`, "--entalhe-y": `${indicador.ey}px` } as React.CSSProperties) : undefined}
+        aria-label="Categorias" {...eventosTrilho}>
+        {itensTrilho.map((i) => (
+          <button key={i.id} type="button" data-trilho-id={i.id} className={`trilho-item${i.id === "@nova" ? " trilho-tracejado" : ""}${onda?.foco === i.id ? " foco" : ""}`}
+            style={{ ...(i.cor ? ({ "--cor-cat": i.cor } as React.CSSProperties) : {}), ...estiloOnda(i.id) }} data-cor={!!i.cor}
+            aria-pressed={!i.acao && aba === i.id} aria-label={i.id === "@estudio" ? "Abrir o Estúdio" : i.id === "inicio" ? "Favoritos e widgets" : i.acao ? i.nome : `${i.nome}, ${cont[i.id] ?? 0} apps`}
+            onClick={() => (i.acao ? executarAcaoTrilho(i.id) : setAba(i.id))}><span className="trilho-icone" data-oculto={movimento !== "onda" && !!indicador && focoTrilho === i.id || undefined}><Icone nome={i.icone} tam={22} /></span></button>
+        ))}
       </nav>
+      {movimento !== "onda" && indicador && itemFoco && (
+        <span className={`trilho-indicador ${movimento}${onda ? " correndo" : ""}`} data-posicao={banco.trilho} aria-hidden
+          style={{ transform: `translate(${indicador.x}px, ${indicador.y}px) translate(-50%, -50%)`, ...(itemFoco.cor ? ({ "--cor-cat": itemFoco.cor } as React.CSSProperties) : {}) }}>
+          <Icone nome={itemFoco.icone} tam={movimento === "salto" ? 26 : 23} />
+        </span>
+      )}
+        {onda && <span className="trilho-nome" aria-hidden style={lateral ? { top: onda.pos } : { left: onda.pos }}>{itensTrilho.find((i) => i.id === onda.foco)?.nome}</span>}
       </div>
       {!props.semDicas && <DicaGestos ordem={["categorias", "orbe", "cima", "dois-dedos", "segurar"]} trilhoInferior={banco.trilho === "inferior"} />}
     </div>

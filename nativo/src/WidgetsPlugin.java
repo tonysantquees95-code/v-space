@@ -8,6 +8,7 @@ import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Bundle;
@@ -71,9 +72,54 @@ public class WidgetsPlugin extends Plugin {
     /** Telas visíveis usando o mesmo número de host: só a última a sair desliga a escuta. */
     private static int escutando = 0;
     private boolean ouvindo = false;
-    /** Números recém-reservados (criando/configurando): a reconciliação não apaga quem ainda está nascendo. */
-    private final Map<Integer, Long> alocacoesRecentes = new HashMap<>();
-    private static final long GRACA_RECENTE_MS = 2 * 60 * 1000L;
+    /**
+     * Números recém-reservados (criando/configurando): a reconciliação não apaga quem ainda está nascendo.
+     * Estático + gravado em SharedPreferences: se a tela/processo recriar no meio da configuração, a lista
+     * recém-criada não se perde e o widget novo não é apagado como órfão (C-013).
+     */
+    private static final Map<Integer, Long> alocacoesRecentes = new HashMap<>();
+    private static final long GRACA_RECENTE_MS = 10 * 60 * 1000L;
+    private static final String PREFS_RECENTES = "vspace-widgets-recentes";
+
+    private SharedPreferences prefsRecentes() {
+        return getContext().getSharedPreferences(PREFS_RECENTES, Context.MODE_PRIVATE);
+    }
+
+    /** Marca o número como recém-criado, na memória e gravado (sobrevive à recriação da tela/processo). */
+    private void marcarRecente(int id) {
+        if (id < 0) return;
+        long agora = System.currentTimeMillis();
+        synchronized (alocacoesRecentes) { alocacoesRecentes.put(id, agora); }
+        try { prefsRecentes().edit().putLong(String.valueOf(id), agora).apply(); } catch (Throwable ignora) { }
+    }
+
+    private void esquecerRecente(int id) {
+        synchronized (alocacoesRecentes) { alocacoesRecentes.remove(id); }
+        try { prefsRecentes().edit().remove(String.valueOf(id)).apply(); } catch (Throwable ignora) { }
+    }
+
+    /** Recém-criados ainda dentro da graça, juntando memória e o gravado; limpa os vencidos dos dois. */
+    private Set<Integer> recentesProtegidos(long agora) {
+        Set<Integer> protegidos = new HashSet<>();
+        synchronized (alocacoesRecentes) {
+            alocacoesRecentes.entrySet().removeIf(e -> agora - e.getValue() > GRACA_RECENTE_MS);
+            protegidos.addAll(alocacoesRecentes.keySet());
+        }
+        try {
+            SharedPreferences prefs = prefsRecentes();
+            SharedPreferences.Editor editor = prefs.edit();
+            boolean limpou = false;
+            for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
+                long quando = e.getValue() instanceof Long ? (Long) e.getValue() : 0L;
+                int id;
+                try { id = Integer.parseInt(e.getKey()); } catch (NumberFormatException ex) { continue; }
+                if (agora - quando > GRACA_RECENTE_MS) { editor.remove(e.getKey()); limpou = true; }
+                else protegidos.add(id);
+            }
+            if (limpou) editor.apply();
+        } catch (Throwable ignora) { }
+        return protegidos;
+    }
 
     @Override
     public void load() {
@@ -332,7 +378,7 @@ public class WidgetsPlugin extends Plugin {
         if (info == null) { call.reject("Esse widget não está mais instalado."); return; }
         int id;
         try { id = host.allocateAppWidgetId(); } catch (Throwable e) { call.reject("Não consegui reservar o widget."); return; }
-        alocacoesRecentes.put(id, System.currentTimeMillis());
+        marcarRecente(id);
         boolean ok = false;
         try { ok = gerente.bindAppWidgetIdIfAllowed(id, c); } catch (Throwable ignora) { }
         call.getData().put("_id", id);
@@ -378,7 +424,7 @@ public class WidgetsPlugin extends Plugin {
     }
 
     private void terminar(PluginCall call, int id, AppWidgetProviderInfo info) {
-        alocacoesRecentes.put(id, System.currentTimeMillis());
+        marcarRecente(id);
         int[] c = celulas(info);
         JSObject r = new JSObject();
         r.put("id", id);
@@ -389,7 +435,7 @@ public class WidgetsPlugin extends Plugin {
 
     private void liberar(int id) {
         if (id < 0) return;
-        alocacoesRecentes.remove(id);
+        esquecerRecente(id);
         try { host.deleteAppWidgetId(id); } catch (Throwable ignora) { }
     }
 
@@ -409,8 +455,7 @@ public class WidgetsPlugin extends Plugin {
                 try { for (int id : host.getAppWidgetIds()) alocados.add(id); } catch (Throwable ignora) { }
                 Set<Integer> conhecidos = new HashSet<>();
                 for (int k = 0; k < protegidos.length(); k++) conhecidos.add(protegidos.optInt(k, -1));
-                alocacoesRecentes.entrySet().removeIf(e -> agora - e.getValue() > GRACA_RECENTE_MS);
-                conhecidos.addAll(alocacoesRecentes.keySet());
+                conhecidos.addAll(recentesProtegidos(agora));
                 Set<Integer> usados = new HashSet<>();
                 JSArray resultados = new JSArray();
                 for (int k = 0; k < itens.length(); k++) {
@@ -434,7 +479,7 @@ public class WidgetsPlugin extends Plugin {
                             boolean ligado = false;
                             try { novo = host.allocateAppWidgetId(); } catch (Throwable ignora) { }
                             if (novo >= 0) {
-                                alocacoesRecentes.put(novo, agora);
+                                marcarRecente(novo);
                                 try { ligado = gerente.bindAppWidgetIdIfAllowed(novo, c); } catch (Throwable ignora) { }
                             }
                             if (!ligado) {

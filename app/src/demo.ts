@@ -25,6 +25,9 @@ const ouvintes = new Set<() => void>();
 const avisar = (msg: string) => { try { window.dispatchEvent(new CustomEvent("demo-aviso", { detail: msg })); } catch { /* sem janela */ } };
 
 let demoContatos = false;
+// Super ilha na demonstração/teste visual: Marvin instalado por padrão; "demo.marvin"="0" mostra a ilha normal,
+// "demo.musica"="0"/"demo.avisos"="0" deixam a ilha parada (repouso) para conferir o visual.
+const demoFlag = (chave: string) => { try { return localStorage.getItem(chave) !== "0"; } catch { return true; } };
 let demoTocando = true;
 let demoAvisos: AvisoDoAparelho[] = [
   { id: "1", pacote: "com.ubercab", app: "Uber", titulo: "Motorista a caminho", texto: "Chega em 4 min", fixo: true },
@@ -55,14 +58,16 @@ export const motorDemo: Motor = {
   configurarIlha: async () => undefined,
   musicaPermitida: async () => true,
   pedirMusica: async () => avisar("(demonstração) abriria o acesso às notificações"),
-  musica: async () => ({ tem: true, pacote: "com.deezer.android", app: "Deezer", titulo: "From Now On", artista: "The Features", tocando: demoTocando }),
+  musica: async () => (!demoFlag("demo.musica") ? { tem: false } : { tem: true, pacote: "com.deezer.android", app: "Deezer", titulo: "From Now On", artista: "The Features", tocando: demoTocando }),
   musicaComando: async (a) => { if (a === "pausar" || a === "parar") demoTocando = false; else if (a === "tocar") demoTocando = true; else avisar(`(demonstração) ${a}`); },
   sistema: async () => ({ wifi: true, movel: true, volume: 40 }),
   mostrarVolume: async () => avisar("(demonstração) mostraria o volume"),
   abrirAjuste: async (t) => avisar(`(demonstração) abriria os ajustes de ${t}`),
   autenticar: async () => true,
   definirPapelSistema: async () => true,
-  avisos: async () => demoAvisos,
+  avisos: async () => (demoFlag("demo.avisos") ? demoAvisos : []),
+  marvinInstalado: async () => demoFlag("demo.marvin"),
+  abrirMarvin: async (ouvindo) => { avisar(ouvindo ? "(demonstração) abriria o Marvin já ouvindo" : "(demonstração) abriria a janela do Marvin"); return true; },
   abrirAviso: async () => { avisar("(demonstração) abriria o app da notificação"); return true; },
   dispensarAviso: async (id) => { demoAvisos = demoAvisos.filter((a) => a.id !== id); },
   responderAviso: async (_id, texto) => { avisar(`(demonstração) responderia: ${texto}`); return true; },
