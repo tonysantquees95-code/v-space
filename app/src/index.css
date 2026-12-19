@@ -996,3 +996,4 @@ html[data-movimento="reduzido"] *, html[data-movimento="reduzido"] *::before, ht
   .acao-cartao:not(.destaque) { min-height: 50px; }
   .widget-reserva[data-vista="raiz"] { height: 292px; }
 }
+.orbe-painel { max-height: calc(100dvh - 24px); overflow-y: auto; }
