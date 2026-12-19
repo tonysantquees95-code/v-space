@@ -2,7 +2,7 @@ import { CORES_RELOGIO, FACES, FONTES_RELOGIO, NOMES_CENAS, RELOGIOS, type Visua
 import { imagemDaCena } from "../paisagens.js";
 import { RelogioAmostra } from "./Relogio";
 import { MODELOS_ORBE_NOMES, ORBE_NOMES } from "./Orbe";
-import { ACOES_ORBE, MAX_ORBE, MIN_ORBE, MODELOS_ORBE, type ModeloOrbe, aplicarPadraoOpinativo, limparOrbe, type Trilho, type TrilhoRotulos } from "../dados.ts";
+import { ACOES_ORBE, MAX_ORBE, MIN_ORBE, MODELOS_ORBE, MOVIMENTOS_TRILHO, type ModeloOrbe, type MovimentoTrilho, aplicarPadraoOpinativo, limparOrbe, type Trilho, type TrilhoRotulos } from "../dados.ts";
 import { buscarAjustes } from "../busca.ts";
 import { limparDicas } from "../dicas";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -705,6 +705,16 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
           </Cartao>
           <Cartao titulo="Barra de categorias">
             <Seletor<Trilho> rotulo="Posição da barra de categorias" valor={banco.trilho} opcoes={[{ id: "lateral", nome: "Na lateral" }, { id: "inferior", nome: "Embaixo" }]} aoMudar={(v) => aoMudar((b) => ({ ...b, trilho: v }))} />
+            <p className="mb-2 mt-4 text-sm text-suave">Movimento da barra (toque vai direto; segure e corra o dedo para trocar de pasta)</p>
+            <div className="trilho-modelos" role="group" aria-label="Movimento da barra de categorias">
+              {MOVIMENTOS_TRILHO.map((m: MovimentoTrilho) => (
+                <button key={m} type="button" className="trilho-modelo" data-modelo={m} aria-pressed={banco.trilhoMovimento === m} onClick={() => aoMudar((b) => ({ ...b, trilhoMovimento: m }))}>
+                  <span className="trilho-modelo-desenho" aria-hidden><i /><i /><i /></span>
+                  <strong>{{ onda: "Onda", salto: "Salto", pilula: "Pílula" }[m]}</strong>
+                  <small>{{ onda: "Segurar cresce e ondula onde está o dedo", salto: "A pasta ativa salta num círculo elevado", pilula: "Uma pílula clara desliza atrás do ícone" }[m]}</small>
+                </button>
+              ))}
+            </div>
             <p className="mb-2 mt-4 text-sm text-suave">Nome embaixo do ícone</p>
           </Cartao>
           <Cartao><Linha titulo="Vibrar ao segurar" texto="Uma vibração curta quando o aperto longo abre um menu."><Interruptor rotulo="Vibrar ao segurar" ligado={banco.vibrar} aoMudar={(v) => aoMudar((b) => ({ ...b, vibrar: v }))} /></Linha></Cartao>

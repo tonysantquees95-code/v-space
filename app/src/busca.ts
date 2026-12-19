@@ -56,6 +56,7 @@ export const AJUSTES: Ajuste[] = [
   { titulo: "Selos e ponto em app novo", onde: "Aplicativos · Geral", destino: "apps/geral", chaves: "selos notificacao ponto novo apps geral" },
   { titulo: "Acessibilidade: fonte, movimento e contraste", onde: "Configurações · Acessibilidade", destino: "config/acessibilidade", chaves: "acessibilidade fonte grande texto movimento reduzido animacao contraste papel claro talkback" },
   { titulo: "Rótulos do trilho de categorias", onde: "Configurações · Geral", destino: "config/geral", chaves: "trilho rotulos nomes categorias barra lateral embaixo ativa" },
+  { titulo: "Movimento do trilho: Onda, Salto ou Pílula", onde: "Configurações · Geral", destino: "config/geral", chaves: "trilho movimento onda salto pilula deslizante circulo entalhe barra lateral categorias animacao" },
   { titulo: "Padrão recomendado", onde: "Configurações · Geral", destino: "config/geral", chaves: "padrao recomendado opinativo pronto organizar jeito usar" },
   { titulo: "Dicas de gestos", onde: "Configurações · Gestos", destino: "config/gestos", chaves: "dicas gestos ajuda primeira vez mostrar de novo" },
 ];

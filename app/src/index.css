@@ -1069,3 +1069,68 @@ html[data-movimento="reduzido"] *, html[data-movimento="reduzido"] *::before, ht
 .marvin-ondas i:nth-child(1) { height: 8px; } .marvin-ondas i:nth-child(2) { height: 16px; animation-delay: -.18s; }
 .marvin-ondas i:nth-child(3) { height: 12px; animation-delay: -.36s; } .marvin-ondas i:nth-child(4) { height: 7px; animation-delay: -.5s; }
 @media (max-width: 360px) { .ilha-marvin-ouvir { width: 82px; } .ilha-marvin-txt small { font-size: 11px; } }
+
+/* Modelos de movimento do trilho (2026-12-19): Onda (padrão) · Salto · Pílula deslizante.
+   Conceito inspirado em barras vivas, desenho próprio do V-Space: só ícones, trilho fininho. */
+.lado { position: absolute; }
+.cat-area[data-trilho="inferior"] .lado { position: relative; }
+.trilho-icone { display: grid; place-items: center; transition: opacity .15s ease; }
+.trilho-icone[data-oculto="true"] { opacity: 0; }
+.trilho-indicador { position: absolute; left: 0; top: 0; z-index: 6; display: grid; place-items: center; pointer-events: none; color: #10141c; will-change: transform; }
+.trilho-indicador.salto {
+  width: 54px; height: 54px; border-radius: 999px;
+  background: radial-gradient(circle at 32% 28%, #ffffffd9, transparent 42%), linear-gradient(145deg, var(--cor-cat, var(--color-neon, #22d3ee)), color-mix(in srgb, var(--cor-cat, var(--color-neon, #22d3ee)) 55%, #7c3aed));
+  border: 2px solid #ffffffcc;
+  box-shadow: 0 14px 30px rgba(0,0,0,.55), 0 0 0 5px rgba(8,10,20,.55), 0 0 24px color-mix(in srgb, var(--cor-cat, var(--color-neon, #22d3ee)) 65%, transparent);
+  transition: transform .52s cubic-bezier(.3,1.45,.45,1);
+}
+.trilho-indicador.salto[data-posicao="lateral"] { margin-left: -24px; }
+.trilho-indicador.salto[data-posicao="inferior"] { margin-top: -24px; }
+.trilho-indicador.pilula {
+  width: 40px; height: 48px; border-radius: 999px;
+  background: linear-gradient(165deg, #ffffff, color-mix(in srgb, var(--cor-cat, var(--color-neon, #22d3ee)) 72%, #ffffff));
+  border: 1.5px solid #ffffffd9;
+  box-shadow: 0 10px 24px rgba(0,0,0,.5), 0 0 18px color-mix(in srgb, var(--cor-cat, var(--color-neon, #22d3ee)) 55%, transparent);
+  transition: transform .42s cubic-bezier(.35,1.25,.4,1);
+}
+.trilho-indicador.pilula[data-posicao="inferior"] { width: 50px; height: 40px; }
+.trilho-indicador.correndo { transition-duration: .13s; transition-timing-function: ease-out; }
+/* entalhe curvo onde o círculo do Salto encaixa (máscara no trilho, acompanhando o indicador) */
+.trilho[data-movimento="salto"][data-posicao="lateral"] {
+  -webkit-mask-image: radial-gradient(circle 31px at 0 var(--entalhe-y, -100px), transparent 30px, #000 31px);
+  mask-image: radial-gradient(circle 31px at 0 var(--entalhe-y, -100px), transparent 30px, #000 31px);
+}
+.trilho[data-movimento="salto"][data-posicao="inferior"] {
+  -webkit-mask-image: radial-gradient(circle 31px at var(--entalhe-x, -100px) 0, transparent 30px, #000 31px);
+  mask-image: radial-gradient(circle 31px at var(--entalhe-x, -100px) 0, transparent 30px, #000 31px);
+}
+/* nos modelos novos o destaque é o indicador: o botão ativo não pinta fundo próprio */
+.trilho[data-movimento="salto"] .trilho-item[aria-pressed="true"],
+.trilho[data-movimento="pilula"] .trilho-item[aria-pressed="true"],
+.trilho[data-movimento="salto"] .trilho-item.foco,
+.trilho[data-movimento="pilula"] .trilho-item.foco { background: transparent; border-color: transparent; box-shadow: none; color: #ffffffe0; }
+.trilho[data-movimento="salto"] .trilho-item[data-cor="true"][aria-pressed="true"],
+.trilho[data-movimento="pilula"] .trilho-item[data-cor="true"][aria-pressed="true"] { background: transparent; border-color: transparent; }
+/* correndo o dedo nos modelos novos, o trilho clareia um pouco (sem crescer como na Onda) */
+.trilho.trilho-correndo[data-movimento="salto"], .trilho.trilho-correndo[data-movimento="pilula"] { background: rgba(10,14,26,.78); }
+@media (prefers-reduced-motion: reduce) { .trilho-indicador { transition: none; } }
+
+/* Estúdio: escolher o movimento do trilho, com miniatura de cada modelo */
+.trilho-modelos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.trilho-modelo { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 124px; padding: 12px 6px 10px; border-radius: 18px; border: 2px solid #ffffff24; background: #ffffff0d; text-align: center; }
+.trilho-modelo[aria-pressed="true"] { border-color: var(--color-neon); background: color-mix(in srgb, var(--color-neon) 18%, transparent); box-shadow: 0 0 0 1px var(--color-neon), 0 8px 22px rgba(0,0,0,.35); }
+.trilho-modelo[aria-pressed="true"]::after { content: "✓"; position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 999px; background: var(--color-neon); color: #10141c; font-size: 12px; font-weight: 800; line-height: 20px; }
+.trilho-modelo small { opacity: .78; line-height: 1.25; font-size: 11.5px; }
+.trilho-modelo-desenho { position: relative; width: 46px; height: 58px; margin-bottom: 3px; border-radius: 16px; background: rgba(10,14,26,.72); border: 1px solid #ffffff2b; }
+.trilho-modelo-desenho i { position: absolute; left: 50%; width: 11px; height: 11px; border-radius: 999px; background: #ffffffb8; transform: translateX(-50%); }
+.trilho-modelo-desenho i:nth-child(1) { top: 6px; }
+.trilho-modelo-desenho i:nth-child(2) { top: 23px; }
+.trilho-modelo-desenho i:nth-child(3) { top: 40px; }
+/* Onda: o do meio cresce */
+.trilho-modelo[data-modelo="onda"] i:nth-child(2) { width: 19px; height: 19px; top: 19px; background: var(--color-neon); box-shadow: 0 6px 14px rgba(0,0,0,.45); }
+/* Salto: círculo elevado saindo pela esquerda (o entalhe é o respiro em volta dele) */
+.trilho-modelo[data-modelo="salto"] .trilho-modelo-desenho { overflow: visible; }
+.trilho-modelo[data-modelo="salto"] i:nth-child(2) { left: 2px; top: 17px; width: 24px; height: 24px; transform: none; background: radial-gradient(circle at 32% 28%, #ffffffd9, transparent 42%), var(--color-neon); border: 2px solid #ffffffcc; box-shadow: 0 8px 18px rgba(0,0,0,.5); z-index: 2; }
+/* Pílula: cápsula clara atrás do ativo */
+.trilho-modelo[data-modelo="pilula"] i:nth-child(2) { width: 17px; height: 23px; top: 17px; background: linear-gradient(165deg, #fff, var(--color-neon)); box-shadow: 0 6px 14px rgba(0,0,0,.45); }
+@media (max-width: 380px) { .trilho-modelos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; } .trilho-modelo { min-height: 118px; padding: 10px 4px 8px; } }

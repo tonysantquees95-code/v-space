@@ -84,6 +84,9 @@ export default {
     relogioSegundos: { ...base, "vhome.banco": cats({ visual: { relogioSeg: true } }) },
     superIlha: { ...base, "vhome.banco": cats(), "demo.marvin": "1", "demo.musica": "0", "demo.avisos": "0" },
     ilhaNormal: { ...base, "vhome.banco": cats(), "demo.marvin": "0", "demo.musica": "0", "demo.avisos": "0" },
+    trilhoSalto: { ...base, "vhome.banco": cats({ trilhoMovimento: "salto" }) },
+    trilhoPilula: { ...base, "vhome.banco": cats({ trilhoMovimento: "pilula" }) },
+    trilhoSaltoInferior: { ...base, "vhome.banco": cats({ trilhoMovimento: "salto", trilho: "inferior" }) },
   }[modo] ?? base),
   respostas: {},
   cenarios: [
@@ -244,6 +247,10 @@ export default {
       await p.mouse.up();
       await p.getByRole("dialog", { name: "Estúdio" }).waitFor();
     }],
+    ["trilho-salto", "trilhoSalto", async (p) => { await p.locator(".trilho-indicador.salto").waitFor(); await entrar(p, "Jogos"); await p.waitForTimeout(650); if (!(await p.locator(".trilho-indicador.salto").isVisible())) throw new Error("indicador do Salto sumiu"); }],
+    ["trilho-pilula", "trilhoPilula", async (p) => { await p.locator(".trilho-indicador.pilula").waitFor(); await entrar(p, "Jogos"); await p.waitForTimeout(550); }],
+    ["trilho-salto-inferior", "trilhoSaltoInferior", async (p) => { await p.locator(".trilho-indicador.salto").waitFor(); await p.waitForTimeout(300); }],
+    ["estudio-trilho-movimento", "trilhoSalto", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Geral"); await p.getByRole("button", { name: /Salto/ }).waitFor(); const sel = p.locator(".trilho-modelo[aria-pressed='true']"); if ((await sel.getAttribute("data-modelo")) !== "salto") throw new Error("modelo Salto não está marcado"); await sel.scrollIntoViewIfNeeded(); await p.waitForTimeout(250); }],
     ["trilho-onda", "categorias", async (p) => {
       const itens = p.locator(".trilho-item");
       const caixa = await itens.nth(2).boundingBox();

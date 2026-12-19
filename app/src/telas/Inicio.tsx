@@ -1,5 +1,5 @@
 import { escurecimentoDoPapel, luzDoPapel, medirLuminanciaPapel } from "../papel";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DICAS, lerDicasVistas, marcarDicaVista, marcarTodasDicasVistas, proximaDica, type DicaId } from "../dicas";
 import { assinarRelogio } from "../selos";
 import { CATEGORIAS_PADRAO, type AcaoGesto, type AppInfo, type Banco } from "../dados.ts";
@@ -87,6 +87,33 @@ function CorpoCategorias(props: Props) {
     { id: "@estudio", nome: "Estúdio", icone: "engrenagem" as const, cor: undefined, acao: true },
   ];
   const [onda, setOnda] = useState<{ foco: string; pos: number } | null>(null);
+  // Modelos de movimento do trilho (Estúdio › Configurações › Geral): onda (padrão), salto e pílula.
+  // Salto/pílula têm um indicador viajante (círculo elevado com entalhe / cápsula) que carrega o ícone
+  // da pasta ativa, viaja ao trocar e acompanha o dedo ao correr pela lateral.
+  const movimento = banco.trilhoMovimento ?? "onda";
+  const focoTrilho = onda?.foco ?? aba;
+  const itemFoco = itensTrilho.find((i) => i.id === focoTrilho);
+  const navTrilhoRef = useRef<HTMLElement | null>(null);
+  const ladoRef = useRef<HTMLDivElement | null>(null);
+  const [indicador, setIndicador] = useState<{ x: number; y: number; ex: number; ey: number } | null>(null);
+  const medirIndicador = () => {
+    const nav = navTrilhoRef.current, lado = ladoRef.current;
+    if (!nav || !lado || movimento === "onda" || !itemFoco) { setIndicador(null); return; }
+    const el = nav.querySelector<HTMLElement>(`[data-trilho-id="${CSS.escape(focoTrilho)}"]`);
+    if (!el) { setIndicador(null); return; }
+    const r = el.getBoundingClientRect(), l = lado.getBoundingClientRect(), n = nav.getBoundingClientRect();
+    // correndo o dedo, o indicador acompanha a posição do dedo (limitada ao trilho); parado, encaixa no item
+    const limite = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+    const cx = onda && !lateral ? limite(onda.pos, n.left + 24, n.right - 24) : r.left + r.width / 2;
+    const cy = onda && lateral ? limite(onda.pos, n.top + 24, n.bottom - 24) : r.top + r.height / 2;
+    setIndicador({ x: cx - l.left, y: cy - l.top, ex: cx - n.left, ey: cy - n.top });
+  };
+  useLayoutEffect(medirIndicador, [movimento, focoTrilho, onda?.pos, lateral, itensTrilho.length, aba]);
+  useEffect(() => {
+    const aoRedimensionar = () => medirIndicador();
+    window.addEventListener("resize", aoRedimensionar);
+    return () => window.removeEventListener("resize", aoRedimensionar);
+  });
   const ondaRef = useRef<{ timer: number; ativo: boolean; x: number; y: number; suprimirAte: number }>({ timer: 0, ativo: false, x: 0, y: 0, suprimirAte: 0 });
   const centrosRef = useRef<Map<string, number>>(new Map());
   const medirCentros = (nav: HTMLElement) => {
@@ -149,7 +176,7 @@ function CorpoCategorias(props: Props) {
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   };
   const estiloOnda = (id: string): React.CSSProperties | undefined => {
-    if (!onda) return undefined;
+    if (!onda || movimento !== "onda") return undefined;
     const centro = centrosRef.current.get(id);
     if (centro === undefined) return undefined;
     const d = Math.abs(centro - onda.pos);
@@ -179,16 +206,24 @@ function CorpoCategorias(props: Props) {
           </div>
         </div>
       </div>
-      <div className="lado">
+      <div className="lado" ref={ladoRef}>
       <FaixaAtalhos banco={banco} widgets={banco.widgets} vertical={banco.trilho === "lateral"} />
-      <nav className={`trilho${onda ? " trilho-onda" : ""}`} aria-label="Categorias" {...eventosTrilho}>
+      <nav ref={navTrilhoRef} className={`trilho${onda && movimento === "onda" ? " trilho-onda" : ""}${onda ? " trilho-correndo" : ""}`} data-movimento={movimento} data-posicao={banco.trilho}
+        style={movimento === "salto" && indicador ? ({ "--entalhe-x": `${indicador.ex}px`, "--entalhe-y": `${indicador.ey}px` } as React.CSSProperties) : undefined}
+        aria-label="Categorias" {...eventosTrilho}>
         {itensTrilho.map((i) => (
           <button key={i.id} type="button" data-trilho-id={i.id} className={`trilho-item${i.id === "@nova" ? " trilho-tracejado" : ""}${onda?.foco === i.id ? " foco" : ""}`}
             style={{ ...(i.cor ? ({ "--cor-cat": i.cor } as React.CSSProperties) : {}), ...estiloOnda(i.id) }} data-cor={!!i.cor}
             aria-pressed={!i.acao && aba === i.id} aria-label={i.id === "@estudio" ? "Abrir o Estúdio" : i.id === "inicio" ? "Favoritos e widgets" : i.acao ? i.nome : `${i.nome}, ${cont[i.id] ?? 0} apps`}
-            onClick={() => (i.acao ? executarAcaoTrilho(i.id) : setAba(i.id))}><Icone nome={i.icone} tam={22} /></button>
+            onClick={() => (i.acao ? executarAcaoTrilho(i.id) : setAba(i.id))}><span className="trilho-icone" data-oculto={movimento !== "onda" && !!indicador && focoTrilho === i.id || undefined}><Icone nome={i.icone} tam={22} /></span></button>
         ))}
       </nav>
+      {movimento !== "onda" && indicador && itemFoco && (
+        <span className={`trilho-indicador ${movimento}${onda ? " correndo" : ""}`} data-posicao={banco.trilho} aria-hidden
+          style={{ transform: `translate(${indicador.x}px, ${indicador.y}px) translate(-50%, -50%)`, ...(itemFoco.cor ? ({ "--cor-cat": itemFoco.cor } as React.CSSProperties) : {}) }}>
+          <Icone nome={itemFoco.icone} tam={movimento === "salto" ? 26 : 23} />
+        </span>
+      )}
         {onda && <span className="trilho-nome" aria-hidden style={lateral ? { top: onda.pos } : { left: onda.pos }}>{itensTrilho.find((i) => i.id === onda.foco)?.nome}</span>}
       </div>
       {!props.semDicas && <DicaGestos ordem={["categorias", "orbe", "cima", "dois-dedos", "segurar"]} trilhoInferior={banco.trilho === "inferior"} />}
