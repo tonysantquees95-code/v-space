@@ -926,7 +926,7 @@ html[data-movimento="reduzido"] *, html[data-movimento="reduzido"] *::before, ht
 .rel-amostra { min-width: 0; overflow: hidden; }
 .rel-amostra .hora-num { max-width: 100%; white-space: nowrap; font-size: min(25px, 27cqw); }
 .rel-amostra[data-segundos="true"] .hora-num { font-size: min(20px, 21cqw); letter-spacing: -.04em; }
-.rel-amostra[data-segundos="true"] .hora-num .sg { font-size: max(.42em, 9px); margin-left: .06em; }
+.rel-amostra[data-segundos="true"] .hora-num .sg { font-size: max(.42em, 10px); margin-left: .06em; }
 .visual-carta .rel-amostra .hora-num.cartoes { font-size: min(15px, 16cqw); }
 .visual-carta .rel-amostra[data-segundos="true"] .hora-num.cartoes { font-size: min(12px, 13cqw); gap: .14em; }
 .visual-carta .rel-amostra .rel-led, .visual-carta .rel-amostra .rel-pontos { width: min(68px, 88cqw); }
@@ -984,3 +984,4 @@ html[data-movimento="reduzido"] *, html[data-movimento="reduzido"] *::before, ht
 .widget-reserva[data-vista="raiz"] { height: 352px; }
 .hora .sg, .rel-amostra .sg { font-size: max(10px, .42em); }
 .orbe-item[data-acao="configuracoes"] span { font-size: 9.5px; letter-spacing: -.05em; transform: scaleX(.9); max-width: 68px; }
+.hora-num.empilhado .sg { font-size: max(.4em, 10px); }
