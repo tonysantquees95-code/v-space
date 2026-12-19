@@ -9,6 +9,14 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.widget.ImageView;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
@@ -36,9 +44,14 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.FileInputStream;
+import java.security.MessageDigest;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Widgets reais de outros apps (Google Agenda, Bem-estar Digital...), como num launcher comum.
@@ -49,6 +62,8 @@ import java.util.Map;
 @CapacitorPlugin(name = "VetorialWidgets")
 public class WidgetsPlugin extends Plugin {
     private static final int HOST_ID = 4242;
+    /** Host único do processo: duas instâncias com o mesmo HOST_ID faziam a atualização ir só para a mais recente. */
+    private static AppWidgetHost hostCompartilhado;
     private AppWidgetHost host;
     private AppWidgetManager gerente;
     private FrameLayout camada;
@@ -56,14 +71,20 @@ public class WidgetsPlugin extends Plugin {
     /** Telas visíveis usando o mesmo número de host: só a última a sair desliga a escuta. */
     private static int escutando = 0;
     private boolean ouvindo = false;
+    /** Números recém-reservados (criando/configurando): a reconciliação não apaga quem ainda está nascendo. */
+    private final Map<Integer, Long> alocacoesRecentes = new HashMap<>();
+    private static final long GRACA_RECENTE_MS = 2 * 60 * 1000L;
 
     @Override
     public void load() {
         gerente = AppWidgetManager.getInstance(getContext());
-        host = new AppWidgetHost(getContext().getApplicationContext(), HOST_ID) {
-            @Override
-            protected AppWidgetHostView onCreateView(Context c, int id, AppWidgetProviderInfo info) { return new Vista(c); }
-        };
+        if (hostCompartilhado == null) {
+            hostCompartilhado = new AppWidgetHost(getContext().getApplicationContext(), HOST_ID) {
+                @Override
+                protected AppWidgetHostView onCreateView(Context c, int id, AppWidgetProviderInfo info) { return new Vista(c); }
+            };
+        }
+        host = hostCompartilhado;
     }
 
     @Override
@@ -82,8 +103,8 @@ public class WidgetsPlugin extends Plugin {
 
     private void pararEscuta() {
         if (!ouvindo || host == null) return;
-        escutando--;
-        if (escutando <= 0) try { host.stopListening(); } catch (Exception ignora) { }
+        escutando = Math.max(0, escutando - 1);
+        if (escutando == 0) try { host.stopListening(); } catch (Exception ignora) { }
         ouvindo = false;
     }
 
@@ -117,25 +138,157 @@ public class WidgetsPlugin extends Plugin {
         return new int[] { Math.max(1, Math.min(4, w)), Math.max(1, Math.min(8, h)) };
     }
 
-    private String previa(AppWidgetProviderInfo p) {
+    private final Map<String, AppWidgetProviderInfo> achados = new HashMap<>();
+
+    private String base64(Bitmap b) {
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        b.compress(Bitmap.CompressFormat.PNG, 90, o);
+        return Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP);
+    }
+
+    /** Imagem de prévia que o app do widget declarou (a maioria dos widgets antigos). */
+    private String previaImagem(AppWidgetProviderInfo p) {
         try {
             Drawable d = p.loadPreviewImage(getContext(), 0);
-            if (d == null) d = p.loadIcon(getContext(), 0);
+            if (d == null) d = p.loadPreviewImage(getContext(), getContext().getResources().getDisplayMetrics().densityDpi);
             if (d == null) return null;
             int w = Math.max(1, d.getIntrinsicWidth()), h = Math.max(1, d.getIntrinsicHeight());
-            float k = Math.min(1f, 360f / Math.max(w, h));
+            float k = Math.min(1f, 320f / Math.max(w, h));
             int lw = Math.max(1, Math.round(w * k)), lh = Math.max(1, Math.round(h * k));
             Bitmap b = Bitmap.createBitmap(lw, lh, Bitmap.Config.ARGB_8888);
-            Canvas c = new Canvas(b);
             d.setBounds(0, 0, lw, lh);
-            d.draw(c);
-            ByteArrayOutputStream o = new ByteArrayOutputStream();
-            b.compress(Bitmap.CompressFormat.PNG, 90, o);
+            d.draw(new Canvas(b));
+            String r = base64(b);
             b.recycle();
-            return Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP);
+            return r;
         } catch (Throwable e) {
             return null;
         }
+    }
+
+    /** Widgets novos (Android 12+) não trazem imagem, trazem um layout de prévia: o app monta e desenha. */
+    private String previaDoDesenho(final AppWidgetProviderInfo info) {
+        final String[] saida = new String[1];
+        final CountDownLatch espera = new CountDownLatch(1);
+        getActivity().runOnUiThread(() -> {
+            try { saida[0] = desenharPrevia(info); } catch (Throwable ignora) { } finally { espera.countDown(); }
+        });
+        try { espera.await(2500, TimeUnit.MILLISECONDS); } catch (InterruptedException ignora) { }
+        return saida[0];
+    }
+
+    private String desenharPrevia(AppWidgetProviderInfo info) throws Exception {
+        Context base = new android.view.ContextThemeWrapper(getContext().getApplicationContext(), android.R.style.Theme_DeviceDefault_DayNight);
+        View v = null;
+        if (Build.VERSION.SDK_INT >= 34) {
+            try {
+                RemoteViews rv = gerente.getWidgetPreview(info.provider, null, AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN);
+                if (rv != null) v = rv.apply(base, new FrameLayout(base));
+            } catch (Throwable ignora) { }
+        }
+        if (v == null && Build.VERSION.SDK_INT >= 31 && info.previewLayout != 0) {
+            try {
+                Context pc = getContext().createPackageContext(info.provider.getPackageName(), Context.CONTEXT_IGNORE_SECURITY);
+                v = LayoutInflater.from(new android.view.ContextThemeWrapper(pc, android.R.style.Theme_DeviceDefault_DayNight)).inflate(info.previewLayout, new FrameLayout(base), false);
+            } catch (Throwable ignora) { }
+        }
+        if (v == null) return null;
+        float d = densidade();
+        int[] c = celulas(info);
+        int w = Math.round((c[0] * 70 - 30) * d), h = Math.round((c[1] * 70 - 30) * d);
+        v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+        v.layout(0, 0, w, h);
+        float k = Math.min(1f, 320f / Math.max(w, h));
+        Bitmap b = Bitmap.createBitmap(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)), Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(b);
+        cv.scale(k, k);
+        v.draw(cv);
+        String r = base64(b);
+        b.recycle();
+        return r;
+    }
+
+    /** Cache de prévias em arquivo: imagem vale 30 dias, "sem prévia" vale 1 dia; teto de 80 arquivos / 8 MB. */
+    private File arquivoPrevia(String provider, boolean semPrevia) {
+        try {
+            byte[] h = MessageDigest.getInstance("SHA-256").digest(provider.getBytes("UTF-8"));
+            StringBuilder nome = new StringBuilder();
+            for (byte b : h) nome.append(String.format("%02x", b));
+            return new File(new File(getContext().getFilesDir(), "previas-cache"), nome.toString() + (semPrevia ? ".sem" : ".png"));
+        } catch (Throwable e) { return null; }
+    }
+
+    /** Devolve a prévia guardada, "" para "sem prévia" ainda válido, ou null se não há cache válido. */
+    private String lerCachePrevia(String provider) {
+        try {
+            File img = arquivoPrevia(provider, false);
+            if (img != null && img.exists() && System.currentTimeMillis() - img.lastModified() < 30L * 24 * 3600 * 1000) {
+                byte[] dados = new byte[(int) img.length()];
+                FileInputStream in = new FileInputStream(img);
+                int lidos = 0;
+                while (lidos < dados.length) { int n = in.read(dados, lidos, dados.length - lidos); if (n < 0) break; lidos += n; }
+                in.close();
+                if (lidos > 0) return Base64.encodeToString(dados, 0, lidos, Base64.NO_WRAP);
+            }
+            File sem = arquivoPrevia(provider, true);
+            if (sem != null && sem.exists() && System.currentTimeMillis() - sem.lastModified() < 24L * 3600 * 1000) return "";
+        } catch (Throwable ignora) { }
+        return null;
+    }
+
+    private void gravarCachePrevia(String provider, String base64) {
+        try {
+            File img = arquivoPrevia(provider, false);
+            File sem = arquivoPrevia(provider, true);
+            if (img == null || sem == null) return;
+            File pasta = img.getParentFile();
+            if (pasta != null) pasta.mkdirs();
+            if (base64 != null) {
+                FileOutputStream o = new FileOutputStream(img);
+                o.write(Base64.decode(base64, Base64.NO_WRAP));
+                o.close();
+                sem.delete();
+            } else {
+                FileOutputStream o = new FileOutputStream(sem);
+                o.write(1);
+                o.close();
+                img.delete();
+            }
+            File[] arquivos = pasta == null ? null : pasta.listFiles();
+            if (arquivos != null && arquivos.length > 80) {
+                Arrays.sort(arquivos, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+                long total = 0;
+                for (int i = 0; i < arquivos.length; i++) {
+                    total += arquivos[i].length();
+                    if (i >= 80 || total > 8L * 1024 * 1024) arquivos[i].delete();
+                }
+            }
+        } catch (Throwable ignora) { }
+    }
+
+    /** Prévia de UM widget, pedida só quando o cartão aparece na galeria (a lista sai rápido, sem imagens). */
+    @PluginMethod
+    public void previa(PluginCall call) {
+        final String chave = call.getString("provider");
+        new Thread(() -> {
+            JSObject r = new JSObject();
+            try {
+                String guardada = chave == null ? null : lerCachePrevia(chave);
+                if (guardada != null) {
+                    if (!guardada.isEmpty()) r.put("previa", guardada);
+                } else {
+                    AppWidgetProviderInfo info = chave == null ? null : achados.get(chave);
+                    if (info == null) { ComponentName c = componente(chave); info = c == null ? null : achar(c); }
+                    if (info != null) {
+                        String b = previaImagem(info);
+                        if (b == null) b = previaDoDesenho(info);
+                        if (chave != null) gravarCachePrevia(chave, b);
+                        if (b != null) r.put("previa", b);
+                    }
+                }
+            } catch (Throwable ignora) { }
+            call.resolve(r);
+        }).start();
     }
 
     /** Lista os widgets dos apps instalados, com prévia e tamanho. */
@@ -159,8 +312,7 @@ public class WidgetsPlugin extends Plugin {
                     int[] c = celulas(p);
                     o.put("w", c[0]);
                     o.put("h", c[1]);
-                    String pv = previa(p);
-                    if (pv != null) o.put("previa", pv);
+                    achados.put(chave(p.provider), p);
                     lista.put(o);
                 }
                 JSObject r = new JSObject();
@@ -180,6 +332,7 @@ public class WidgetsPlugin extends Plugin {
         if (info == null) { call.reject("Esse widget não está mais instalado."); return; }
         int id;
         try { id = host.allocateAppWidgetId(); } catch (Throwable e) { call.reject("Não consegui reservar o widget."); return; }
+        alocacoesRecentes.put(id, System.currentTimeMillis());
         boolean ok = false;
         try { ok = gerente.bindAppWidgetIdIfAllowed(id, c); } catch (Throwable ignora) { }
         call.getData().put("_id", id);
@@ -225,6 +378,7 @@ public class WidgetsPlugin extends Plugin {
     }
 
     private void terminar(PluginCall call, int id, AppWidgetProviderInfo info) {
+        alocacoesRecentes.put(id, System.currentTimeMillis());
         int[] c = celulas(info);
         JSObject r = new JSObject();
         r.put("id", id);
@@ -235,7 +389,85 @@ public class WidgetsPlugin extends Plugin {
 
     private void liberar(int id) {
         if (id < 0) return;
+        alocacoesRecentes.remove(id);
         try { host.deleteAppWidgetId(id); } catch (Throwable ignora) { }
+    }
+
+    /**
+     * Confere os widgets guardados contra os números que o host realmente tem: número válido do mesmo provider
+     * fica; inválido/duplicado/de outro aparelho tenta religar em silêncio (sem tela de permissão/configuração);
+     * número alocado que ninguém conhece (órfão) é devolvido ao Android. Protegidos e recém-criados nunca são apagados.
+     */
+    @PluginMethod
+    public void reconciliar(PluginCall call) {
+        final JSArray itens = call.getArray("itens", new JSArray());
+        final JSArray protegidos = call.getArray("protegidos", new JSArray());
+        getActivity().runOnUiThread(() -> {
+            try {
+                long agora = System.currentTimeMillis();
+                Set<Integer> alocados = new HashSet<>();
+                try { for (int id : host.getAppWidgetIds()) alocados.add(id); } catch (Throwable ignora) { }
+                Set<Integer> conhecidos = new HashSet<>();
+                for (int k = 0; k < protegidos.length(); k++) conhecidos.add(protegidos.optInt(k, -1));
+                alocacoesRecentes.entrySet().removeIf(e -> agora - e.getValue() > GRACA_RECENTE_MS);
+                conhecidos.addAll(alocacoesRecentes.keySet());
+                Set<Integer> usados = new HashSet<>();
+                JSArray resultados = new JSArray();
+                for (int k = 0; k < itens.length(); k++) {
+                    JSONObject o = itens.getJSONObject(k);
+                    String provider = o.optString("provider", "");
+                    int appId = o.optInt("appId", -1);
+                    ComponentName c = componente(provider);
+                    AppWidgetProviderInfo info = c == null ? null : achar(c);
+                    JSObject r = new JSObject();
+                    if (info == null) {
+                        r.put("estado", "ausente");
+                    } else {
+                        AppWidgetProviderInfo atual = appId >= 0 && alocados.contains(appId) && !usados.contains(appId) ? gerente.getAppWidgetInfo(appId) : null;
+                        if (atual != null && atual.provider != null && atual.provider.equals(c)) {
+                            usados.add(appId);
+                            conhecidos.add(appId);
+                            r.put("estado", "ok");
+                            r.put("appId", appId);
+                        } else {
+                            int novo = -1;
+                            boolean ligado = false;
+                            try { novo = host.allocateAppWidgetId(); } catch (Throwable ignora) { }
+                            if (novo >= 0) {
+                                alocacoesRecentes.put(novo, agora);
+                                try { ligado = gerente.bindAppWidgetIdIfAllowed(novo, c); } catch (Throwable ignora) { }
+                            }
+                            if (!ligado) {
+                                if (novo >= 0) liberar(novo);
+                                r.put("estado", "precisa-permissao");
+                            } else if (info.configure != null) {
+                                liberar(novo);
+                                r.put("estado", "precisa-configurar");
+                            } else {
+                                usados.add(novo);
+                                conhecidos.add(novo);
+                                alocados.add(novo);
+                                r.put("estado", "religado");
+                                r.put("appId", novo);
+                            }
+                        }
+                    }
+                    resultados.put(r);
+                }
+                for (int id : alocados) {
+                    if (conhecidos.contains(id) || usados.contains(id)) continue;
+                    Envoltorio v = vistas.remove(id);
+                    if (v != null && camada != null) camada.removeView(v);
+                    liberar(id);
+                    try { new File(new File(getContext().getFilesDir(), "widgets-cache"), id + ".png").delete(); } catch (Throwable ignora) { }
+                }
+                JSObject saida = new JSObject();
+                saida.put("resultados", resultados);
+                call.resolve(saida);
+            } catch (Throwable e) {
+                call.reject("Não consegui conferir os widgets.");
+            }
+        });
     }
 
     /** Tira o widget da tela e devolve o número ao Android. */
@@ -246,6 +478,7 @@ public class WidgetsPlugin extends Plugin {
             Envoltorio v = vistas.remove(id);
             if (v != null && camada != null) camada.removeView(v);
             liberar(id);
+            try { new File(new File(getContext().getFilesDir(), "widgets-cache"), id + ".png").delete(); } catch (Throwable ignora) { }
             call.resolve();
         });
     }
@@ -269,6 +502,7 @@ public class WidgetsPlugin extends Plugin {
                     double x = o.getDouble("x"), y = o.getDouble("y"), w = o.getDouble("w"), h = o.getDouble("h");
                     double cx = o.getDouble("cx"), cy = o.getDouble("cy"), cw = o.getDouble("cw"), ch = o.getDouble("ch");
                     if (w < 8 || h < 8 || cw < 2 || ch < 2) continue;
+                    boolean editando = o.optBoolean("ed", false);
                     Envoltorio v = vistas.get(id);
                     if (v == null) {
                         v = criarVista(id);
@@ -277,21 +511,28 @@ public class WidgetsPlugin extends Plugin {
                         camada.addView(v);
                     }
                     presentes.add(id);
+                    v.passante = editando;
                     int lw = Math.round((float) (w * d)), lh = Math.round((float) (h * d));
                     FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) v.getLayoutParams();
-                    if (lp == null || lp.width != lw || lp.height != lh || lp.leftMargin != Math.round((float) (x * d)) || lp.topMargin != Math.round((float) (y * d))) {
-                        lp = new FrameLayout.LayoutParams(lw, lh);
-                        lp.leftMargin = Math.round((float) (x * d));
-                        lp.topMargin = Math.round((float) (y * d));
-                        v.setLayoutParams(lp);
+                    if (lp == null || lp.width != lw || lp.height != lh) {
+                        v.setLayoutParams(new FrameLayout.LayoutParams(lw, lh));
                         try { v.filho.updateAppWidgetSize(null, (int) w, (int) h, (int) w, (int) h); } catch (Throwable ignora) { }
                     }
+                    v.setTranslationX((float) (x * d));
+                    v.setTranslationY((float) (y * d));
                     Rect corte = new Rect(Math.round((float) ((cx - x) * d)), Math.round((float) ((cy - y) * d)), Math.round((float) ((cx - x + cw) * d)), Math.round((float) ((cy - y + ch) * d)));
                     v.setClipBounds(corte);
                     v.setVisibility(View.VISIBLE);
                     String f = v.falha();
-                    if (f != null) { v.setVisibility(View.INVISIBLE); estados.put(String.valueOf(id), "Android recusou desenhar: " + f); }
-                    else estados.put(String.valueOf(id), v.desenhado() ? "ok" : "aguardando");
+                    // aguardando desenho não é erro: a tela de erro inicial do Android fica invisível (vale a foto guardada
+                    // ou o aviso da tela web) e o widget aparece assim que o desenho chegar, sem esperar o próximo ciclo
+                    boolean aguardando = !v.desenhado();
+                    v.filho.setAlpha(aguardando ? 0f : 1f);
+                    // sem desenho (e sem foto guardada) ou com erro, o toque atravessa para a tela web:
+                    // é lá que ficam "Tentar de novo"/"Remover" e o segurar para editar
+                    v.passante = editando || (aguardando && !v.temCapa) || (f != null && !aguardando);
+                    if (f != null && !aguardando) { v.setVisibility(View.INVISIBLE); estados.put(String.valueOf(id), "Android recusou desenhar: " + f); }
+                    else estados.put(String.valueOf(id), v.desenhado() || v.temCapa ? "ok" : "aguardando");
                 }
                 for (Map.Entry<Integer, Envoltorio> e : vistas.entrySet()) if (!presentes.contains(e.getKey())) e.getValue().setVisibility(View.GONE);
                 JSObject r = new JSObject();
@@ -300,6 +541,17 @@ public class WidgetsPlugin extends Plugin {
             } catch (Throwable e) {
                 call.reject("Não consegui mostrar os widgets: " + e.getClass().getSimpleName());
             }
+        });
+    }
+
+    /** Botão "Tentar de novo" da tela: recomeça a espera pelo desenho do app do widget. */
+    @PluginMethod
+    public void tentarDeNovo(PluginCall call) {
+        final int id = call.getInt("id", -1);
+        getActivity().runOnUiThread(() -> {
+            Envoltorio v = vistas.get(id);
+            if (v != null) v.recomecar();
+            call.resolve();
         });
     }
 
@@ -322,6 +574,7 @@ public class WidgetsPlugin extends Plugin {
         /** Pede ao app dono do widget que mande o desenho de novo; quem cria a vista preenche. */
         Runnable pedirDeNovo = null;
         private int pedidos = 0;
+        Runnable aoDesenhar = null;
 
         /**
          * O widget é desenhado com o tema padrão do Android (DeviceDefault), não com o tema do nosso app: vários widgets usam
@@ -337,7 +590,9 @@ public class WidgetsPlugin extends Plugin {
         @Override public void updateAppWidget(RemoteViews rv) {
             ultimo = rv;
             falha = null;
+            pedidos = 0;
             super.updateAppWidget(rv);
+            if (rv != null && aoDesenhar != null) post(aoDesenhar);
         }
 
         @Override protected View getErrorView() {
@@ -392,7 +647,7 @@ public class WidgetsPlugin extends Plugin {
             if (hv instanceof Vista) ((Vista) hv).pedirDeNovo = () -> pedirAtualizacao(id, info);
             iniciarEscuta();
             pedirAtualizacao(id, info);
-            return new Envoltorio(getContext(), id, hv);
+            return new Envoltorio(getContext(), id, hv, info);
         } catch (Throwable e) {
             erroVista = "Não consegui abrir este widget (" + e.getClass().getSimpleName() + "). Remova e adicione de novo.";
             return null;
@@ -402,7 +657,15 @@ public class WidgetsPlugin extends Plugin {
     /** Segurar abre a edição; arrastar na vertical rola a tela do V-Space; o resto vai para o widget. */
     private class Envoltorio extends FrameLayout {
         final int id;
-        final AppWidgetHostView filho;
+        AppWidgetHostView filho;
+        final AppWidgetProviderInfo info;
+        /** Em edição o widget só aparece: o toque atravessa para a tela web (alças, mover, redimensionar). */
+        boolean passante = false;
+        private boolean bloqueado = false;
+        /** Foto do último desenho, mostrada na hora enquanto o app do widget ainda não mandou o desenho novo. */
+        final ImageView capa;
+        boolean temCapa = false;
+        private int tentativas = 0;
         String falha() { return filho instanceof Vista ? ((Vista) filho).falha : null; }
         /** Só vale "ok" depois que o app dono do widget mandou o desenho de verdade; antes disso a tela mostra o aviso de espera. */
         boolean desenhado() { return filho instanceof Vista && ((Vista) filho).ultimo != null; }
@@ -410,29 +673,153 @@ public class WidgetsPlugin extends Plugin {
         private final int folga;
         private float y0, ultimoY;
         private boolean rolando = false;
+        /** Segurar já abriu a edição: o soltar seguinte é consumido para o clique do widget não disparar junto. */
+        private boolean longoDisparado = false;
+        private long ultimoEventoGesto = -1;
+        private int ultimaAcaoGesto = -1;
 
-        Envoltorio(Context c, int id, AppWidgetHostView filho) {
+        private File arquivo() { return new File(new File(getContext().getFilesDir(), "widgets-cache"), id + ".png"); }
+
+        Envoltorio(Context c, int id, AppWidgetHostView filho, AppWidgetProviderInfo info) {
             super(c);
             this.id = id;
             this.filho = filho;
+            this.info = info;
             this.folga = ViewConfiguration.get(c).getScaledTouchSlop();
+            capa = new ImageView(c);
+            capa.setScaleType(ImageView.ScaleType.FIT_XY);
+            addView(capa, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            try {
+                File f = arquivo();
+                Bitmap b = f.exists() ? BitmapFactory.decodeFile(f.getAbsolutePath()) : null;
+                if (b != null) { capa.setImageBitmap(b); temCapa = true; }
+            } catch (Throwable ignora) { }
             addView(filho, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            if (temCapa) filho.setAlpha(0f);
+            ligarFilho();
             gesto = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
                 @Override public void onLongPress(MotionEvent e) {
+                    if (rolando || bloqueado) return;
+                    longoDisparado = true;
                     JSObject o = new JSObject();
                     o.put("id", Envoltorio.this.id);
                     notifyListeners("widgetLongo", o);
                 }
             });
+            postDelayed(vigia, 3000);
+        }
+
+        private void ligarFilho() {
+            if (filho instanceof Vista) ((Vista) filho).aoDesenhar = () -> {
+                // o desenho de verdade chegou: a foto sai (depois de um instante, para não piscar) e uma foto nova é guardada
+                filho.setAlpha(1f);
+                postDelayed(() -> capa.setVisibility(View.GONE), 150);
+                removeCallbacks(foto);
+                postDelayed(foto, 1500);
+            };
+        }
+
+        private final Runnable foto = () -> {
+            try {
+                int w = filho.getWidth(), h = filho.getHeight();
+                if (w < 8 || h < 8 || !desenhado()) return;
+                float k = Math.min(1f, 640f / Math.max(w, h));
+                final Bitmap b = Bitmap.createBitmap(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)), Bitmap.Config.ARGB_8888);
+                Canvas cv = new Canvas(b);
+                cv.scale(k, k);
+                filho.draw(cv);
+                new Thread(() -> {
+                    try {
+                        File f = arquivo();
+                        File pasta = f.getParentFile();
+                        if (pasta != null) pasta.mkdirs();
+                        FileOutputStream o = new FileOutputStream(f);
+                        b.compress(Bitmap.CompressFormat.PNG, 100, o);
+                        o.close();
+                    } catch (Throwable ignora) { }
+                }).start();
+            } catch (Throwable ignora) { }
+        };
+
+        /** Enquanto o app do widget não mandou o desenho, insiste: pede de novo, cutuca o widget e, por fim, refaz a vista. */
+        private final Runnable vigia = new Runnable() {
+            @Override public void run() {
+                if (desenhado() || tentativas >= 30 || getParent() == null) return;
+                tentativas++;
+                int k = tentativas % 3;
+                try {
+                    if (k == 1) pedirAtualizacao(id, info);
+                    else if (k == 2) {
+                        float d = densidade();
+                        int w = Math.max(40, Math.round(getWidth() / d)) + (tentativas % 2), h = Math.max(40, Math.round(getHeight() / d));
+                        Bundle o = new Bundle();
+                        o.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, w);
+                        o.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, w);
+                        o.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, h);
+                        o.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, h);
+                        gerente.updateAppWidgetOptions(id, o);
+                    } else {
+                        iniciarEscuta();
+                        AppWidgetHostView novo = host.createView(getContext().getApplicationContext(), id, info);
+                        novo.setAppWidget(id, info);
+                        if (novo instanceof Vista) ((Vista) novo).pedirDeNovo = () -> pedirAtualizacao(id, info);
+                        removeView(filho);
+                        filho = novo;
+                        if (temCapa) filho.setAlpha(0f);
+                        addView(filho, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                        ligarFilho();
+                    }
+                } catch (Throwable ignora) { }
+                postDelayed(this, 3000);
+            }
+        };
+
+        void recomecar() {
+            tentativas = 0;
+            if (filho instanceof Vista) ((Vista) filho).pedidos = 0;
+            removeCallbacks(vigia);
+            if (!desenhado()) post(vigia);
+        }
+
+        /** Alimenta o detector de segurar uma vez por evento (interceptação e toque podem ver o mesmo). */
+        private void alimentarGesto(MotionEvent e) {
+            if (e.getEventTime() == ultimoEventoGesto && e.getActionMasked() == ultimaAcaoGesto) return;
+            ultimoEventoGesto = e.getEventTime();
+            ultimaAcaoGesto = e.getActionMasked();
+            gesto.onTouchEvent(e);
+        }
+
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent e) {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { bloqueado = passante; longoDisparado = false; }
+            if (bloqueado) return false;
+            return super.dispatchTouchEvent(e);
         }
 
         @Override
         public boolean onInterceptTouchEvent(MotionEvent e) {
-            gesto.onTouchEvent(e);
             switch (e.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN: y0 = e.getY(); ultimoY = y0; rolando = false; break;
+                case MotionEvent.ACTION_DOWN:
+                    y0 = e.getY(); ultimoY = y0; rolando = false; longoDisparado = false;
+                    alimentarGesto(e);
+                    break;
                 case MotionEvent.ACTION_MOVE:
-                    if (!rolando && Math.abs(e.getY() - y0) > folga) { rolando = true; ultimoY = e.getY(); return true; }
+                    if (!rolando && Math.abs(e.getY() - y0) > folga) {
+                        // virou rolagem: cancela o segurar pendente e assume o gesto
+                        rolando = true; ultimoY = e.getY();
+                        MotionEvent cancelamento = MotionEvent.obtain(e);
+                        cancelamento.setAction(MotionEvent.ACTION_CANCEL);
+                        alimentarGesto(cancelamento);
+                        cancelamento.recycle();
+                        return true;
+                    }
+                    if (!rolando) alimentarGesto(e);
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    alimentarGesto(e);
+                    // segurar já abriu a edição: intercepta o soltar para o filho receber cancelamento, não clique
+                    if (longoDisparado) return true;
                     break;
                 default: break;
             }
@@ -441,7 +828,7 @@ public class WidgetsPlugin extends Plugin {
 
         @Override
         public boolean onTouchEvent(MotionEvent e) {
-            gesto.onTouchEvent(e);
+            if (!rolando) alimentarGesto(e);
             if (e.getActionMasked() == MotionEvent.ACTION_MOVE && rolando) {
                 float dy = (ultimoY - e.getY()) / densidade();
                 ultimoY = e.getY();
@@ -449,7 +836,10 @@ public class WidgetsPlugin extends Plugin {
                 o.put("dy", dy);
                 notifyListeners("widgetRolar", o);
             }
-            if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) rolando = false;
+            if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                rolando = false;
+                longoDisparado = false;
+            }
             return true;
         }
     }

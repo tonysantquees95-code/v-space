@@ -11,9 +11,11 @@ export type TelaAjuste = "wifi" | "rede" | "bateria";
 /** Widget de outro app que dá para colocar na tela inicial. `previa` é uma imagem PNG em base64. */
 export interface ExternoInfo { provider: string; pacote: string; app: string; nome: string; w: number; h: number; previa?: string }
 /** Posição de um widget real na tela: retângulo inteiro (x, y, w, h) e a parte visível (cx, cy, cw, ch), em px CSS. */
-export interface ItemExterno { id: number; x: number; y: number; w: number; h: number; cx: number; cy: number; cw: number; ch: number }
+export interface ItemExterno { id: number; x: number; y: number; w: number; h: number; cx: number; cy: number; cw: number; ch: number; ed?: boolean }
 export interface Contato { nome: string; numero: string }
 export interface EventosExternos { longo: (id: number) => void; rolar: (dy: number) => void }
+/** Resultado da conferência de um widget externo: ok, religado com número novo, precisa da permissão/configuração, ou o app sumiu. */
+export interface ResultadoExterno { estado: "ok" | "religado" | "precisa-permissao" | "precisa-configurar" | "ausente"; appId?: number }
 import { motorDemo } from "./demo";
 
 export interface Motor {
@@ -50,6 +52,11 @@ export interface Motor {
   criarWidgetExterno(provider: string): Promise<{ id: number; w: number; h: number }>;
   removerWidgetExterno(id: number): Promise<void>;
   mostrarExternos(itens: ItemExterno[]): Promise<Record<string, string>>;
+  /** Prévia (PNG em base64) de um widget de outro app, pedida só quando o cartão aparece. */
+  previaExterna(provider: string): Promise<string | undefined>;
+  tentarWidgetDeNovo(id: number): Promise<void>;
+  /** Confere os widgets externos guardados, religa os inválidos (backup de outro aparelho) e apaga números órfãos do host. */
+  reconciliarExternos(itens: { provider: string; appId: number }[], protegidos?: number[]): Promise<ResultadoExterno[]>;
   aoEventoExterno(ev: EventosExternos): () => void;
   selos(): Promise<Record<string, number>>;
   avisos(): Promise<AvisoDoAparelho[]>;
@@ -71,6 +78,9 @@ interface PluginWidgets {
   criar(o: { provider: string }): Promise<{ id: number; w: number; h: number }>;
   remover(o: { id: number }): Promise<void>;
   mostrar(o: { itens: ItemExterno[] }): Promise<{ estados?: Record<string, string> }>;
+  previa(o: { provider: string }): Promise<{ previa?: string }>;
+  tentarDeNovo(o: { id: number }): Promise<void>;
+  reconciliar(o: { itens: { provider: string; appId: number }[]; protegidos: number[] }): Promise<{ resultados: ResultadoExterno[] }>;
   addListener(evento: "widgetLongo", cb: (o: { id: number }) => void): Promise<{ remove: () => Promise<void> }>;
   addListener(evento: "widgetRolar", cb: (o: { dy: number }) => void): Promise<{ remove: () => Promise<void> }>;
 }
@@ -192,13 +202,24 @@ function criarAndroid(): Motor {
         return (await w.listar()).widgets.filter((x) => x && typeof x.provider === "string" && /^[\w.]+\/[\w.$]+$/.test(x.provider)).slice(0, 300).map((x) => ({
           provider: x.provider, pacote: String(x.pacote ?? "").slice(0, 200), app: String(x.app ?? "").slice(0, 60), nome: String(x.nome ?? "").slice(0, 60),
           w: Math.max(1, Math.min(4, Math.round(Number(x.w) || 2))), h: Math.max(1, Math.min(8, Math.round(Number(x.h) || 2))),
-          previa: typeof x.previa === "string" && x.previa.length < 400_000 ? x.previa : undefined,
         }));
       } catch { return []; }
     },
     criarWidgetExterno: async (provider) => { const r = await w.criar({ provider }); return { id: Math.round(r.id), w: Math.max(1, Math.min(4, Math.round(r.w) || 2)), h: Math.max(1, Math.min(8, Math.round(r.h) || 2)) }; },
     removerWidgetExterno: async (id) => { try { await w.remover({ id }); } catch { /* já saiu */ } },
     mostrarExternos: async (itens) => { try { return (await w.mostrar({ itens })).estados ?? {}; } catch (e) { return { "*": e instanceof Error ? e.message : "Falhou" }; } },
+    previaExterna: async (provider) => { try { const p = (await w.previa({ provider })).previa; return typeof p === "string" && p.length < 600_000 ? p : undefined; } catch { return undefined; } },
+    tentarWidgetDeNovo: async (id) => { try { await w.tentarDeNovo({ id }); } catch { /* sem efeito */ } },
+    reconciliarExternos: async (itens, protegidos = []) => {
+      try {
+        const r = (await w.reconciliar({ itens, protegidos })).resultados ?? [];
+        return itens.map((_, i) => {
+          const x = r[i];
+          const estado = x && ["ok", "religado", "precisa-permissao", "precisa-configurar", "ausente"].includes(x.estado) ? x.estado : "precisa-permissao";
+          return { estado, appId: typeof x?.appId === "number" && Number.isInteger(x.appId) && x.appId >= 0 ? x.appId : undefined };
+        });
+      } catch { return itens.map(() => ({ estado: "precisa-permissao" as const })); }
+    },
     aoEventoExterno: (ev) => {
       const fins: (() => Promise<void>)[] = []; let parou = false;
       void w.addListener("widgetLongo", (o) => ev.longo(o.id)).then((h) => { if (parou) void h.remove(); else fins.push(h.remove); });
