@@ -127,6 +127,8 @@ try {
       try {
         await passos(p, ajuda);
         await p.waitForTimeout(450); // deixa as animações de entrada terminarem
+        // sob carga (CI), 450ms pode não bastar: espera as animações finitas acabarem de verdade
+        await p.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity), null, { timeout: 4000 }).catch(() => {});
         ({ problemas, avisos } = await p.evaluate(conferirNaPagina));
       } catch (e) {
         if (String(e.message).startsWith("PULAR")) { total--; await ctx.close(); continue; }
