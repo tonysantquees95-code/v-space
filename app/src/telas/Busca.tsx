@@ -4,20 +4,30 @@ import { appsRecentes, buscarAjustes, buscarApps, buscasRecentes, guardarBusca, 
 import { Icone, type NomeIcone } from "../icones";
 import { Glifo } from "./IconeApp";
 import { motor, type Contato } from "../motor";
+import { usePressaoLonga } from "../ui";
 
 type Aba = "tudo" | "apps" | "config" | "web";
 
-function Linha({ icone, titulo, sub, aoClicar, glifo }: { icone?: NomeIcone; titulo: string; sub: string; aoClicar: () => void; glifo?: AppInfo }) {
+function Linha({ icone, titulo, sub, aoClicar, glifo, aoLonga }: { icone?: NomeIcone; titulo: string; sub: string; aoClicar: () => void; glifo?: AppInfo; aoLonga?: () => void }) {
+  // segurar um aplicativo abre as opções dele (favoritos, pasta/categoria etc.), igual ao resto do V-Space
+  const l = usePressaoLonga(() => aoLonga?.());
+  const gestos = aoLonga ? { onPointerDown: l.onPointerDown, onPointerMove: l.onPointerMove, onPointerUp: l.onPointerUp, onPointerLeave: l.onPointerLeave, onPointerCancel: l.onPointerCancel, onContextMenu: l.onContextMenu } : {};
   return (
-    <button type="button" onClick={aoClicar} className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-2 text-left hover:bg-white/5">
+    <button type="button" onClick={() => { if (!l.foiLongo()) aoClicar(); }} {...gestos} className="flex min-h-14 w-full select-none items-center gap-3 rounded-2xl px-2 text-left hover:bg-white/5">
       <span className="menu-glifo">{glifo ? <Glifo app={glifo} /> : <span className="grid size-10 place-items-center rounded-full bg-white/10"><Icone nome={icone ?? "pesquisa"} tam={20} /></span>}</span>
       <span className="min-w-0 flex-1"><span className="block truncate">{titulo}</span><span className="block truncate text-xs text-suave">{sub}</span></span>
     </button>
   );
 }
 
+function Recente({ app, aoAbrir, aoLonga }: { app: AppInfo; aoAbrir: () => void; aoLonga?: () => void }) {
+  const l = usePressaoLonga(() => aoLonga?.());
+  const gestos = aoLonga ? { onPointerDown: l.onPointerDown, onPointerMove: l.onPointerMove, onPointerUp: l.onPointerUp, onPointerLeave: l.onPointerLeave, onPointerCancel: l.onPointerCancel, onContextMenu: l.onContextMenu } : {};
+  return <button type="button" aria-label={app.nome} onClick={() => { if (!l.foiLongo()) aoAbrir(); }} {...gestos} className="flex w-[72px] flex-none select-none flex-col items-center gap-1 rounded-2xl py-1"><span className="menu-glifo"><Glifo app={app} /></span><span className="max-w-full truncate text-xs">{app.nome}</span></button>;
+}
+
 /** Busca universal: apps, configurações do V-Space e web. O campo fica no alto (o teclado não cobre) e o melhor resultado logo abaixo. */
-export function Busca({ apps, aoFechar, aoAbrirApp, aoAjuste, aoWeb }: { apps: AppInfo[]; aoFechar: () => void; aoAbrirApp: (pacote: string) => void; aoAjuste: (destino: string) => void; aoWeb: (url: string) => void }) {
+export function Busca({ apps, aoFechar, aoAbrirApp, aoAjuste, aoWeb, aoMenu }: { apps: AppInfo[]; aoFechar: () => void; aoAbrirApp: (pacote: string) => void; aoAjuste: (destino: string) => void; aoWeb: (url: string) => void; aoMenu?: (pacote: string) => void }) {
   const [q, setQ] = useState("");
   const [aba, setAba] = useState<Aba>("tudo");
   const [buscas, setBuscas] = useState<string[]>(() => buscasRecentes());
@@ -83,7 +93,7 @@ export function Busca({ apps, aoFechar, aoAbrirApp, aoAjuste, aoWeb }: { apps: A
               {secao("Aplicativos recentes", recentes.length ? (
                 <div className="flex gap-2 overflow-x-auto px-1 pb-1">
                   {recentes.map((p) => porPacote.get(p)).filter((a): a is AppInfo => !!a).slice(0, 8).map((a) => (
-                    <button key={a.pacote} type="button" aria-label={a.nome} onClick={() => abrirApp(a)} className="flex w-[72px] flex-none flex-col items-center gap-1 rounded-2xl py-1"><span className="menu-glifo"><Glifo app={a} /></span><span className="max-w-full truncate text-xs">{a.nome}</span></button>
+                    <Recente key={a.pacote} app={a} aoAbrir={() => abrirApp(a)} aoLonga={aoMenu ? () => aoMenu(a.pacote) : undefined} />
                   ))}
                 </div>
               ) : <p className="px-2 text-sm text-suave">Os apps que você abrir aparecem aqui.</p>)}
@@ -92,7 +102,7 @@ export function Busca({ apps, aoFechar, aoAbrirApp, aoAjuste, aoWeb }: { apps: A
             <>
               {aba === "tudo" && melhor && secao("Melhor resultado · a tecla Pesquisar abre", (
                 <div className="rounded-2xl border border-borda bg-white/5">
-                  {melhor.tipo === "app" && <Linha glifo={melhor.app} titulo={melhor.app.nome} sub="Abrir aplicativo" aoClicar={() => abrirApp(melhor.app)} />}
+                  {melhor.tipo === "app" && <Linha glifo={melhor.app} titulo={melhor.app.nome} sub="Abrir aplicativo · segure para opções" aoClicar={() => abrirApp(melhor.app)} aoLonga={aoMenu ? () => aoMenu(melhor.app.pacote) : undefined} />}
                   {melhor.tipo === "ajuste" && <Linha icone="engrenagem" titulo={melhor.ajuste.titulo} sub={melhor.ajuste.onde} aoClicar={() => abrirAjuste(melhor.ajuste)} />}
                   {melhor.tipo === "web" && <Linha icone="pesquisa" titulo={melhor.link.nome} sub="Abre no seu navegador" aoClicar={() => abrirWeb(melhor.link)} />}
                 </div>
@@ -105,7 +115,7 @@ export function Busca({ apps, aoFechar, aoAbrirApp, aoAjuste, aoWeb }: { apps: A
                   <button type="button" onClick={() => void motor.pedirContatos().then(setContatosOk)} className="mt-2 min-h-11 rounded-full bg-neon/20 px-4 text-neon">Procurar também nos contatos</button>
                 </div>
               )}
-              {(aba === "tudo" || aba === "apps") && verApps.length > 0 && secao("Aplicativos", verApps.map((a) => <Linha key={a.pacote} glifo={a} titulo={a.nome} sub="Abrir aplicativo" aoClicar={() => abrirApp(a)} />))}
+              {(aba === "tudo" || aba === "apps") && verApps.length > 0 && secao("Aplicativos", verApps.map((a) => <Linha key={a.pacote} glifo={a} titulo={a.nome} sub="Abrir aplicativo · segure para opções" aoClicar={() => abrirApp(a)} aoLonga={aoMenu ? () => aoMenu(a.pacote) : undefined} />))}
               {(aba === "tudo" || aba === "web") && secao(aba === "web" ? "Pesquisar em" : "Web", verWeb.map((l) => <Linha key={l.id} icone="pesquisa" titulo={l.nome} sub="Abre no seu navegador" aoClicar={() => abrirWeb(l)} />))}
               {aba === "config" && !verAjustes.length && <p className="px-2 text-sm text-suave">Nenhuma configuração com “{termo}”.</p>}
               {aba === "apps" && !verApps.length && <p className="px-2 text-sm text-suave">Nenhum app com “{termo}”.</p>}

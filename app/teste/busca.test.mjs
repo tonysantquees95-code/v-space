@@ -28,7 +28,7 @@ test("buscarAjustes acha por título, lugar e palavra-chave", () => {
 
 test("todo destino de configuração existe no Estúdio", () => {
   const estudio = readFileSync(new URL("../src/telas/Estudio.tsx", import.meta.url), "utf8");
-  const existentes = new Set([...estudio.matchAll(/case "([a-z]+\/[a-z]+)"/g)].map((m) => m[1]));
+  const existentes = new Set([...estudio.matchAll(/case "([a-z]+\/[a-z-]+)"/g)].map((m) => m[1]));
   for (const a of AJUSTES) if (a.destino !== "@organizar") assert.ok(existentes.has(a.destino), `sem painel para ${a.destino}`);
 });
 

@@ -345,19 +345,20 @@ export function AreaWidgets({ widgets, bloqueado, aoMudar }: { widgets: Widget[]
       {atual && <div className="widget-reserva" data-vista={vista} aria-hidden />}
       {atual && (
         <div className="widget-acoes" role="dialog" aria-label={`Editar ${NOMES_WIDGET[atual.tipo]}`}>
+          <span className="widget-acoes-alca" aria-hidden />
           <div className="widget-acoes-topo">
             {vista !== "raiz" && <button type="button" className="acao-voltar" aria-label="Voltar" onClick={() => setVista("raiz")}><Icone nome="seta" tam={18} className="rotate-180" /></button>}
-            <span className="min-w-0 flex-1"><strong className="block truncate">{vista === "raiz" ? (atual.titulo || NOMES_WIDGET[atual.tipo]) : TITULOS_VISTA[vista]}</strong>{vista === "raiz" && <span className="text-sm text-suave">{atual.tipo === "externo" ? "App do aparelho" : "V-Space"} · {atual.w}×{atual.h} · arraste para mover</span>}</span>
-            {vista === "raiz" && <button type="button" className="botao-vidro-texto" onClick={() => setSel(null)}><Icone nome="ok" tam={18} />Pronto</button>}
+            <span className="widget-acoes-titulo"><strong>{vista === "raiz" ? (atual.titulo || NOMES_WIDGET[atual.tipo]) : TITULOS_VISTA[vista]}</strong>{vista === "raiz" && <span className="widget-acoes-meta"><em>{atual.tipo === "externo" ? "Widget de outro app" : "Widget do V-Space"}</em><em>{atual.w}×{atual.h}</em></span>}{vista === "raiz" && <span className="widget-acoes-dica">Arraste o widget para mover · puxe as alças para mudar o tamanho</span>}</span>
+            {vista === "raiz" && <button type="button" className="botao-pronto" onClick={() => setSel(null)}><Icone nome="ok" tam={18} /><span>Pronto</span></button>}
           </div>
           {vista === "raiz" && (
             <>
-              <div className="acoes-redondas">
-                <button type="button" onClick={() => setVista("tamanho")}><span><Icone nome="grade" tam={20} /></span>Redimensionar</button>
-                <button type="button" onClick={() => setVista("personalizar")}><span><Icone nome="paleta" tam={20} /></span>Personalizar</button>
-                <button type="button" onClick={() => setVista("ajustes")}><span><Icone nome="engrenagem" tam={20} /></span>Ajustes</button>
-                <button type="button" onClick={() => setVista("mais")}><span><Icone nome="mais" tam={20} /></span>Mais</button>
-                <button type="button" className="perigo" onClick={() => { aoMudar(widgets.filter((w) => w.id !== atual.id)); setSel(null); }}><span><Icone nome="lixeira" tam={20} /></span>Remover</button>
+              <div className="acoes-widget">
+                <button type="button" className="acao-cartao destaque" onClick={() => setVista("tamanho")}><span className="acao-icone"><Icone nome="grade" tam={22} /></span><span className="acao-texto"><strong>Redimensionar</strong><small>Largura e altura · agora {atual.w}×{atual.h}</small></span></button>
+                <button type="button" className="acao-cartao destaque" onClick={() => setVista("personalizar")}><span className="acao-icone"><Icone nome="paleta" tam={22} /></span><span className="acao-texto"><strong>Personalizar</strong><small>Cor, fundo e cantos</small></span></button>
+                <button type="button" className="acao-cartao" onClick={() => setVista("ajustes")}><span className="acao-icone"><Icone nome="engrenagem" tam={20} /></span><span className="acao-texto"><strong>Ajustes</strong></span></button>
+                <button type="button" className="acao-cartao" onClick={() => setVista("mais")}><span className="acao-icone"><Icone nome="mais" tam={20} /></span><span className="acao-texto"><strong>Mais</strong></span></button>
+                <button type="button" className="acao-cartao perigo" onClick={() => { aoMudar(widgets.filter((w) => w.id !== atual.id)); setSel(null); }}><span className="acao-icone"><Icone nome="lixeira" tam={20} /></span><span className="acao-texto"><strong>Remover</strong></span></button>
               </div>
             </>
           )}

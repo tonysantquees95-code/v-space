@@ -17,7 +17,7 @@ import { Conta } from "./telas/Conta";
 import { Busca } from "./telas/Busca";
 import { guardarAppRecente } from "./busca.ts";
 import { aparelhoLocal, guardarSessao, sair as sairDaConta, sessaoGuardada, type Sessao } from "./conta";
-import { descarregarBanco, guardarBancoDebounced, lerBanco } from "./armazem";
+import { descarregarBanco, guardarBanco, guardarBancoDebounced, lerBanco } from "./armazem";
 import { aplicarTema } from "./tema";
 import { motor } from "./motor";
 import { guardarApps, lerApps } from "./appsGuardados";
@@ -79,6 +79,7 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [banco.bloqueado]);
   const temporizador = useRef(0);
+  const assinaturaWidgetsRef = useRef("");
 
   const falar = useCallback((m: string) => { setAviso(m); window.clearTimeout(temporizador.current); temporizador.current = window.setTimeout(() => setAviso(""), 2600); }, []);
   useEffect(() => { const f = (e: Event) => falar(String((e as CustomEvent).detail ?? "")); window.addEventListener("demo-aviso", f); return () => window.removeEventListener("demo-aviso", f); }, [falar]);
@@ -90,7 +91,11 @@ export default function App() {
     raiz.dataset.movimento = banco.acessibilidade.movimento;
     raiz.dataset.contraste = banco.acessibilidade.contraste;
     raiz.style.setProperty("--fonte-escala", String(banco.acessibilidade.fonte / 100));
-    guardarBancoDebounced(banco);
+    // Widget recém-criado grava já, sem esperar o debounce: se a tela recriar no meio da configuração,
+    // a lista guardada já conhece o número novo e a reconciliação não o apaga como órfão (C-013).
+    const assinatura = banco.widgets.map((w) => `${w.id}:${w.appId ?? -1}`).join("|");
+    if (assinatura !== assinaturaWidgetsRef.current) { assinaturaWidgetsRef.current = assinatura; guardarBanco(banco); }
+    else guardarBancoDebounced(banco);
   }, [banco]);
   // não perder o último ajuste se a tela esconder/fechar dentro da janela do debounce
   useEffect(() => {
@@ -248,7 +253,7 @@ export default function App() {
     const externos = bancoRef.current.widgets.filter((w) => w.tipo === "externo" && w.provider);
     if (!externos.length) return;
     const guardado = lerBanco();
-    const protegidos = (guardado?.widgets ?? []).filter((w) => w.tipo === "externo" && (w.appId ?? -1) >= 0).map((w) => w.appId as number);
+    const protegidos = [...(guardado?.widgets ?? []), ...bancoRef.current.widgets].filter((w) => w.tipo === "externo" && (w.appId ?? -1) >= 0).map((w) => w.appId as number);
     void motorApp.reconciliarExternos(externos.map((w) => ({ provider: w.provider!, appId: w.appId ?? -1 })), protegidos).then((resultados) => {
       setBanco((b) => {
         let mudou = false;
@@ -316,11 +321,17 @@ export default function App() {
     setPapel(url); mudar((b) => ajustarTema(b, { fundo: "foto" }));
   };
   const doOrbe = (a: AcaoOrbe) => {
+    // Direto, sem passar pelo gesto: o orbe acabou de fechar e a camada ainda consta aberta neste instante.
     if (a === "menu") setMenuVazio(true);
     else if (a === "widgets") setEstudio("widgets");
     else if (a === "papel") setEstudio("papel" as AbaEstudio);
+    else if (a === "estudio") setEstudio("visual");
+    else if (a === "configuracoes") setEstudio("config/geral");
     else if (a === "organizar") setOrganizar(true);
-    else gestoRef.current(a);
+    else if (a === "gaveta") setGaveta({ busca: false });
+    else if (a === "pesquisa") setBusca(true);
+    else if (a === "seguro") void abrirSeguro();
+    else if (a === "bloquear") { mudar((b) => ({ ...b, bloqueado: !b.bloqueado })); falar(bancoRef.current.bloqueado ? "Layout desbloqueado." : "Layout bloqueado."); }
   };
   const comAviso = (r: { banco: Banco; ok: boolean }, falha: string) => { setBanco(r.banco); if (!r.ok) falar(falha); };
 
@@ -332,7 +343,7 @@ export default function App() {
         aoMenuFavorito={(pacote) => { marcarDicaVista("segurar"); setMenu({ pacote, origem: "favorito" }); }} aoMenuCategoria={(pacote) => { marcarDicaVista("segurar"); setMenu({ pacote, origem: "categoria" }); }}
         aoAdicionarFavorito={() => setFavoritosAberto(true)} aoAdicionarNaCategoria={setAddCat} aoOrganizar={() => setOrganizar(true)} aoNovaCategoria={() => setNovaCat(true)} />
 
-      {orbe && <Orbe x={orbe.x} y={orbe.y} atalhos={banco.orbe.atalhos} aoFechar={() => setOrbe(null)} aoEscolher={(a) => { setOrbe(null); doOrbe(a); }} />}
+      {orbe && <Orbe x={orbe.x} y={orbe.y} modelo={banco.orbe.modelo} atalhos={banco.orbe.atalhos} aoFechar={() => setOrbe(null)} aoEscolher={(a) => { setOrbe(null); doOrbe(a); }} />}
 
       {favoritosAberto && <EscolherApps titulo="Favoritos" texto="Toque nos apps que ficam na tela inicial." botao="Salvar favoritos" candidatos={visiveis} jaMarcados={banco.favoritos} aoFechar={() => setFavoritosAberto(false)}
         aoConfirmar={(p) => { mudar((b) => ({ ...b, favoritos: p.slice(0, 16) })); if (p.length > 16) falar("O máximo é 16 favoritos."); }} />}
@@ -341,7 +352,7 @@ export default function App() {
       {mover && porPacote.get(mover) && <EscolherCategoria app={porPacote.get(mover)!} categorias={banco.categorias.filter((c) => !ehDinamica(c))} atual={categoriaDe(banco, porPacote.get(mover)!)} aoFechar={() => setMover(null)} aoEscolher={(id) => mudar((b) => moverParaCategoria(b, mover, id))} />}
       {novaCat && <NovaCategoria aoFechar={() => setNovaCat(false)} aoSalvar={({ nome, icone, cor, conteudo }) => { const r = criarCategoria(banco, nome, icone, { cor, conteudo }); if (!r.ok) falar("Limite de categorias atingido."); else setBanco(r.banco); }} />}
       {organizar && <Organizar banco={banco} apps={apps} token={sessao?.token ?? ""} aoPedirConta={() => { setOrganizar(false); setPedirConta(true); }} aoMudar={mudar} aoFechar={() => setOrganizar(false)} />}
-      {busca && <Busca apps={visiveis} aoFechar={() => setBusca(false)} aoAbrirApp={abrir}
+      {busca && <Busca apps={visiveis} aoFechar={() => setBusca(false)} aoAbrirApp={abrir} aoMenu={(pacote) => { marcarDicaVista("segurar"); setMenu({ pacote, origem: "gaveta" }); }}
         aoAjuste={(destino) => { setBusca(false); if (destino === "@organizar") setOrganizar(true); else { setGaveta(null); setEstudio(destino as AbaEstudio); } }}
         aoWeb={(url) => { setBusca(false); void motor.abrirUrl(url).catch(() => falar("Não consegui abrir o navegador.")); }} />}
       {pedirConta && <Conta aparelho={aparelhoLocal()} motivo="Entre com o Vetorial ID para usar a inteligência artificial." aoEntrar={(s) => { guardarSessao(s); setSessao(s); setPedirConta(false); setOrganizar(true); }} aoFechar={() => setPedirConta(false)} />}

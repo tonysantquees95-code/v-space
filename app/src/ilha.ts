@@ -31,6 +31,21 @@ export function tipoNaIlha(a: AvisoParaIlha): TipoNaIlha | null {
   return null;
 }
 
+/** Ilha interligada ao Marvin (Fase 1): a ilha continua a de sempre — preta, minimalista, olhinhos —
+ *  sem ícone ao lado dos olhinhos (Toni não gostou; sinalização pensamos depois), sem luz dourada, sem nome escrito.
+ *  SEGURANÇA: a ilha só ABRE o Marvin — nunca manda texto/comando (outro app poderia mandar "apaga…").
+ *  Quem ouve, confirma e executa é o Marvin; confirmação nunca pela ilha. */
+export const SEGURAR_MARVIN_MS = 800;
+/** Toque: sempre abre a ilha normal (o painel de hoje), tenha Marvin ou não.
+ *  O Marvin se abre pelo botãozinho dentro da ilha aberta, ou segurando a ilha (abre já falando). */
+export function toqueNaIlha(_o: { marvin: boolean; parada: boolean; aberta: boolean }): "painel" {
+  return "painel";
+}
+/** Segurar só vale parado: arrastar (puxar para baixo / jogar para a direita) cancela e o gesto antigo manda. */
+export function cancelaSegurar(dx: number, dy: number): boolean {
+  return Math.hypot(dx, dy) > 14;
+}
+
 /** Corrida ou entrega: ganha o carrinho (ou a moto) andando. */
 export function veiculo(a: AvisoParaIlha): "carro" | "moto" | null {
   if (LOJAS.has(a.pacote) || /ifood|rappi|ubercab\.eats/.test(a.pacote)) return "moto";

@@ -17,6 +17,10 @@ test("acessibilidade e rótulos do trilho: padrão e limpeza", () => {
   assert.equal(c.acessibilidade.fonte, 130);
   assert.equal(c.acessibilidade.movimento, "reduzido");
   assert.equal(limparBanco({ trilhoRotulos: "talvez" }).trilhoRotulos, "ativa");
+  assert.equal(b.trilhoMovimento, "onda");
+  assert.equal(limparBanco({ trilhoMovimento: "salto" }).trilhoMovimento, "salto");
+  assert.equal(limparBanco({ trilhoMovimento: "pilula" }).trilhoMovimento, "pilula");
+  assert.equal(limparBanco({ trilhoMovimento: "voando" }).trilhoMovimento, "onda");
 });
 
 test("padrão recomendado: arruma o jeito de usar e preserva o da pessoa", () => {

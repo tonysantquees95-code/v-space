@@ -23,6 +23,7 @@ const grande = JSON.stringify({ ...JSON.parse(banco()), tema: { ...JSON.parse(ba
 const redondo = JSON.stringify({ ...JSON.parse(banco()), tema: { ...JSON.parse(banco()).tema, forma: "circulo", rotulos: false, gaveta: "grade", fundo: "neon", cor: "#fb923c", cor2: "#f43f5e", fundoCor: "#14080a" } });
 
 const FAVS = ["com.google.android.dialer", "com.google.android.apps.messaging", "com.android.chrome", "tech.vetorial.vindex", "com.tonimarques.sextafeira", "demo.email", "demo.fotos"];
+const orbeDirecional = (extra = {}) => JSON.stringify({ ...JSON.parse(cats()), orbe: { ligado: true, espera: 350, modelo: "direcional", atalhos: ["menu", "pesquisa", "gaveta", "widgets", "estudio", "configuracoes"] }, ...extra });
 const cats = (extra = {}) => JSON.stringify({ ...JSON.parse(banco()), modo: "categorias", favoritos: FAVS, widgets: [{ id: "w1", tipo: "relogio-digital" }, { id: "w2", tipo: "bateria" }], ...extra });
 // segurar o vazio abre o orbe; o menu antigo está no botão Menu
 const abrirMenuVazio = async (p, onde) => { await p.locator(onde).first().click({ button: "right", position: { x: 6, y: 6 } }); await p.getByRole("button", { name: "Menu", exact: true }).click(); };
@@ -57,6 +58,7 @@ export default {
     semConta: { "vhome.tour": "1", "vhome.termos": TERMOS, "vhome.novidades.vistas": "9999", "vhome.permissoes": "3", "vspace.dicas.v1": DICAS_VISTAS, "vhome.banco": cats() },
     dicas: { ...base, "vspace.dicas.v1": "[]", "vhome.banco": cats() },
     trilhoRotulos: { ...base, "vhome.banco": cats({ trilhoRotulos: "sempre" }) },
+    orbeDirecional: { ...base, "vhome.banco": orbeDirecional() },
     externoPendente: { ...base, "vhome.banco": cats({ widgets: [
       { id: "x1", tipo: "externo", x: 0, y: 0, w: 4, h: 2, estilo: "vidro", provider: "com.google.android.calendar/Mes", appId: 101, titulo: "Agenda: Visualização por mês" },
       { id: "x2", tipo: "externo", x: 0, y: 2, w: 4, h: 2, estilo: "vidro", provider: "com.exemplo.sumiu/Widget", appId: -1, titulo: "App sumido: Widget" }] }) },
@@ -76,6 +78,15 @@ export default {
     catalogoMusica: { ...base, "vhome.banco": cats({ widgets: [W("musica-capa", 1, 0, 0, 2, 2), W("musica-brilho", 2, 2, 0, 2, 2), W("musica-compacto", 3, 0, 2, 4, 1), W("musica-disco", 4, 0, 3, 4, 2), W("musica-tocando", 5, 0, 5, 4, 2)] }) },
     widgetsExterno: { ...base, "vhome.banco": cats({ widgets: [W("relogio-compacto", 1, 0, 0, 2, 1), { id: "x1", tipo: "externo", x: 0, y: 1, w: 4, h: 3, estilo: "vidro", provider: "com.google.android.calendar/Mes", appId: 101, titulo: "Agenda: Visualização por mês" }] }) },
     categoriasVazio: { ...base, "vhome.banco": cats({ favoritos: [], widgets: [] }) },
+    orbeLeque: { ...base, "vhome.banco": cats({ orbe: { modelo: "leque" } }) },
+    orbeLista: { ...base, "vhome.banco": cats({ orbe: { modelo: "lista" } }) },
+    orbeGrade: { ...base, "vhome.banco": cats({ orbe: { modelo: "grade" } }) },
+    relogioSegundos: { ...base, "vhome.banco": cats({ visual: { relogioSeg: true } }) },
+    superIlha: { ...base, "vhome.banco": cats(), "demo.marvin": "1", "demo.musica": "0", "demo.avisos": "0" },
+    ilhaNormal: { ...base, "vhome.banco": cats(), "demo.marvin": "0", "demo.musica": "0", "demo.avisos": "0" },
+    trilhoSalto: { ...base, "vhome.banco": cats({ trilhoMovimento: "salto" }) },
+    trilhoPilula: { ...base, "vhome.banco": cats({ trilhoMovimento: "pilula" }) },
+    trilhoSaltoInferior: { ...base, "vhome.banco": cats({ trilhoMovimento: "salto", trilho: "inferior" }) },
   }[modo] ?? base),
   respostas: {},
   cenarios: [
@@ -121,6 +132,8 @@ export default {
     ["busca-config", "completo", async (p) => { await abrirGaveta(p); await p.getByRole("button", { name: "Pesquisar", exact: true }).click(); await p.getByRole("textbox", { name: "Pesquise qualquer coisa" }).fill("colunas"); await p.getByRole("dialog", { name: "Pesquisar" }).getByText("Colunas e linhas").first().waitFor(); }],
     ["busca-inicial", "completo", async (p) => { await abrirGaveta(p); await p.getByRole("button", { name: "Pesquisar", exact: true }).click(); await p.getByRole("textbox", { name: "Pesquise qualquer coisa" }).waitFor(); }],
     ["busca-contatos", "completo", async (p) => { await abrirGaveta(p); await p.getByRole("button", { name: "Pesquisar", exact: true }).click(); await p.getByRole("textbox", { name: "Pesquise qualquer coisa" }).fill("mar"); await p.getByRole("button", { name: "Procurar também nos contatos" }).click(); await p.getByText("Maria Souza").waitFor(); }],
+    ["trilho-lupinha-fixa", "categorias", async (p) => { const b = p.locator(".trilho-busca-fixa"); await b.waitFor(); const r = await b.boundingBox(), vp = p.viewportSize(); if (r.y + r.height > vp.height - 2) throw new Error("lupinha fora da tela"); await b.click(); await p.getByRole("dialog", { name: "Pesquisar" }).waitFor(); }],
+    ["busca-segurar-app", "categorias", async (p) => { await p.locator(".trilho-busca-fixa").click(); await p.getByRole("textbox", { name: "Pesquise qualquer coisa" }).fill("cam"); const linha = p.getByRole("dialog", { name: "Pesquisar" }).getByRole("button", { name: /segure para opções/ }).first(); await linha.waitFor(); const r = await linha.boundingBox(); await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await p.mouse.down(); await p.waitForTimeout(650); await p.mouse.up(); await p.getByRole("button", { name: /nos favoritos/ }).waitFor(); await p.getByRole("button", { name: /Mover para categoria/ }).waitFor(); }],
     ["gaveta-pela-busca", "completo", async (p) => { const b = p.getByRole("button", { name: "Pesquisar apps" }); if (!(await b.isVisible())) throw new Error("PULAR"); await b.click(); await p.getByRole("dialog", { name: "Pesquisar" }).waitFor(); }],
     ["estudio-visual-inicio", "completo", async (p) => { await abrirEstudio(p); }],
     ["estudio-relogio", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Relógio"); await p.getByText("Cor de destaque").waitFor(); }],
@@ -129,13 +142,13 @@ export default {
     ["estudio-papel", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Papel de parede"); }],
     ["estudio-papel-pronto", "completo", async (p) => {
       await abrirEstudio(p); await aba(p, "Papel de parede");
-      await p.getByRole("button", { name: "Papel Oceano" }).click(); await aba(p, "Editor"); await p.getByRole("slider", { name: "Desfoque" }).waitFor();
+      await p.getByRole("button", { name: "Papel Oceano" }).click(); await aba(p, "Editor do papel"); await p.getByRole("slider", { name: "Desfoque" }).waitFor();
       await p.getByRole("slider", { name: "Desfoque" }).fill("8"); await p.waitForTimeout(250);
     }],
     ["estudio-papel-luz", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Papel de parede"); await aba(p, "Luz do dia"); await p.getByRole("group", { name: "Luz do dia" }).waitFor(); }],
-    ["estudio-papel-favoritos", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Papel de parede"); await p.getByRole("button", { name: "Papel Oceano" }).click(); await aba(p, "Favoritos"); await p.getByRole("button", { name: "Guardar o papel atual" }).click(); await p.getByRole("button", { name: "Usar favorito 1" }).waitFor(); }],
-    ["estudio-papel-fontes", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Papel de parede"); await aba(p, "Fontes"); await p.getByText("Aplicar no Android").waitFor(); }],
-    ["estudio-papel-geral", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Papel de parede"); await aba(p, "Geral"); await p.getByRole("switch", { name: "Papel de parede diário" }).waitFor(); }],
+    ["estudio-papel-favoritos", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Papel de parede"); await p.getByRole("button", { name: "Papel Oceano" }).click(); await aba(p, "Favoritos do papel"); await p.getByRole("button", { name: "Guardar o papel atual" }).click(); await p.getByRole("button", { name: "Usar favorito 1" }).waitFor(); }],
+    ["estudio-papel-fontes", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Papel de parede"); await aba(p, "Fontes do papel"); await p.getByText("Aplicar no Android").waitFor(); }],
+    ["estudio-papel-geral", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Papel de parede"); await aba(p, "Papel diário"); await p.getByRole("switch", { name: "Papel de parede diário" }).waitFor(); }],
     ["estudio-apps-disposicao", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Aplicativos"); await p.getByText("Ordem dos apps").waitFor(); }],
     ["estudio-apps-geral", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Aplicativos"); await aba(p, "Geral"); await p.getByRole("switch", { name: "Apps novos" }).waitFor(); }],
     ["estudio-apps-icones", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Aplicativos"); await aba(p, "Ícones"); await p.getByText("Ícone de cada app").waitFor(); }],
@@ -172,7 +185,7 @@ export default {
     ["espaco-seguro", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Espaço seguro"); await p.getByRole("button", { name: "Abrir o Espaço seguro" }).click(); await p.getByRole("dialog", { name: "Espaço seguro" }).waitFor(); }],
     ["estudio-previa-volta", "completo", async (p) => { await abrirEstudio(p); if (!(await p.getByRole("button", { name: "Voltar para a tela inicial" }).isVisible())) throw new Error("PULAR"); await p.getByRole("button", { name: "Voltar para a tela inicial" }).click(); await p.getByRole("dialog", { name: "Estúdio" }).waitFor({ state: "detached" }); }],
     ["widgets-editar", "widgetsLivres", async (p) => { const a = p.getByRole("article", { name: "Bateria" }); const b = await a.boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up(); await p.getByRole("dialog", { name: "Editar Bateria" }).waitFor(); }],
-    ["widgets-editar-estilo", "widgetsLivres", async (p) => { const a = p.getByRole("article", { name: "Bateria" }); const b = await a.boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up(); const d = p.getByRole("dialog", { name: "Editar Bateria" }); await d.getByRole("button", { name: "Personalizar" }).click(); await d.getByRole("button", { name: "Sólido" }).click(); await d.getByRole("button", { name: "Voltar" }).click(); await d.getByRole("button", { name: "Redimensionar" }).click(); await d.getByRole("button", { name: "Mais baixo" }).click(); await d.getByRole("button", { name: "Voltar" }).click(); await d.getByText("2×1").waitFor(); }],
+    ["widgets-editar-estilo", "widgetsLivres", async (p) => { const a = p.getByRole("article", { name: "Bateria" }); const b = await a.boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up(); const d = p.getByRole("dialog", { name: "Editar Bateria" }); await d.getByRole("button", { name: "Personalizar" }).click(); await d.getByRole("button", { name: "Sólido" }).click(); await d.getByRole("button", { name: "Voltar" }).click(); await d.getByRole("button", { name: "Redimensionar" }).click(); await d.getByRole("button", { name: "Mais baixo" }).click(); await d.getByRole("button", { name: "Voltar" }).click(); await d.getByText("2×1").first().waitFor(); }],
     ["widgets-mover", "widgetsLivres", async (p) => { if (p.viewportSize().height < 560) throw new Error("PULAR"); const a = p.getByRole("article", { name: "Relógio analógico" }); const b = await a.boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up(); const dest = p.getByRole("dialog", { name: "Editar Relógio analógico" }); await dest.waitFor(); await p.waitForTimeout(200); const c = await a.boundingBox(); await p.mouse.move(c.x + c.width / 2, c.y + c.height / 2); await p.mouse.down(); await p.mouse.move(c.x + c.width / 2 + 40, c.y + c.height / 2 + 150, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(200); const n = await a.boundingBox(); if (Math.abs(n.y - c.y) < 20) throw new Error("o widget não se moveu"); }],
     ["estudio-widgets", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Widgets"); await p.getByRole("img", { name: /Prévia de Agenda/ }).waitFor(); }],
     ["menu-criar-pasta", "completo", async (p) => { await abrirMenuVazio(p, ".pagina"); await p.getByRole("button", { name: "Criar pasta" }).click(); await p.getByRole("dialog", { name: "Criar pasta" }).waitFor(); }],
@@ -204,9 +217,60 @@ export default {
     ["sobre-feedback", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Sobre"); await p.getByRole("button", { name: "Enviar feedback" }).click(); await p.getByText(/^FEEDBACK/).waitFor(); await p.waitForTimeout(300); }],
     ["sobre-termos", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Sobre"); await p.getByRole("button", { name: "Termos de uso" }).click(); await p.getByText("1. O que é o V-Space").waitFor(); }],
     ["categorias-inicio", "categorias", livre],
-    ["orbe", "categorias", async (p) => { await p.locator(".cat-corpo").click({ button: "right", position: { x: 6, y: 6 } }); await p.getByRole("dialog", { name: "Atalhos" }).waitFor(); await p.waitForTimeout(300); }],
+    ["orbe", "categorias", async (p) => { await p.locator(".cat-corpo").click({ button: "right", position: { x: 6, y: 6 } }); const d = p.getByRole("dialog", { name: "Atalhos do Orbit" }); await d.waitFor(); await d.getByRole("button", { name: "Configurações" }).waitFor(); await p.waitForTimeout(300); }],
+    ["orbe-estudio-funciona", "categorias", async (p) => { await p.locator(".cat-corpo").click({ button: "right", position: { x: 6, y: 6 } }); await p.getByRole("dialog", { name: "Atalhos do Orbit" }).getByRole("button", { name: "Estúdio" }).click(); await p.getByRole("dialog", { name: "Estúdio" }).waitFor(); }],
+    ["orbe-configuracoes", "categorias", async (p) => { await p.locator(".cat-corpo").click({ button: "right", position: { x: 6, y: 6 } }); await p.getByRole("dialog", { name: "Atalhos do Orbit" }).getByRole("button", { name: "Configurações" }).click(); await p.getByRole("dialog", { name: "Estúdio" }).waitFor(); await p.getByText(/Um jeito pronto de usar o V-Space/).waitFor(); }],
+    ["orbe-leque", "orbeLeque", async (p) => { await p.locator(".cat-corpo").click({ button: "right", position: { x: 6, y: 6 } }); await p.locator(".orbe[data-modelo='leque']").waitFor(); await p.waitForTimeout(300); }],
+    ["orbe-lista", "orbeLista", async (p) => { await p.locator(".cat-corpo").click({ button: "right", position: { x: 6, y: 6 } }); await p.locator(".orbe[data-modelo='lista']").waitFor(); await p.waitForTimeout(300); }],
+    ["orbe-grade", "orbeGrade", async (p) => { await p.locator(".cat-corpo").click({ button: "right", position: { x: 6, y: 6 } }); await p.locator(".orbe[data-modelo='grade']").waitFor(); await p.waitForTimeout(300); }],
+    ["estudio-orbit-modelos", "categorias", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Gestos"); await p.getByRole("button", { name: /Leque/ }).waitFor(); }],
+    ["estudio-relogio-segundos", "relogioSegundos", async (p) => { await abrirEstudio(p); await aba(p, "Relógio"); await p.getByText("Sombra longa").waitFor(); const ruins = await p.evaluate(() => [...document.querySelectorAll(".visual-carta")].filter((c) => c.scrollWidth > c.clientWidth + 2).map((c) => c.textContent.trim())); if (ruins.length) throw new Error("cartão do relógio estourando: " + ruins.join(", ")); }],
+    ["relogio-segundos-inicio", "relogioSegundos", livre],
+    ["saudacao-madrugada", "catalogoInfo", async (p) => { await p.getByText("Boa madrugada").waitFor(); const r = await p.evaluate(() => { const e = document.querySelector(".saud-oi"); return e ? { estourou: e.scrollWidth > e.clientWidth + 2 } : null; }); if (!r || r.estourou) throw new Error("Boa madrugada estourou do widget"); }],
+    ["orbe-direcional", "orbeDirecional", async (p) => {
+      await p.locator(".cat-corpo").click({ button: "right", position: { x: 6, y: 6 } });
+      await p.locator(".orbe[data-modelo='direcional']").waitFor();
+      const centro = await p.locator(".orbe-dpad").boundingBox();
+      const alvo = await p.locator(".orbe-item[data-acao='estudio']").boundingBox();
+      await p.mouse.move(centro.x + centro.width / 2, centro.y + centro.height / 2);
+      await p.mouse.down();
+      await p.mouse.move(alvo.x + alvo.width / 2, alvo.y + alvo.height / 2, { steps: 12 });
+      await p.locator(".orbe-item.destaque[data-acao='estudio']").waitFor();
+      await p.waitForTimeout(250);
+    }],
+    ["orbe-direcional-estudio", "orbeDirecional", async (p) => {
+      await p.locator(".cat-corpo").click({ button: "right", position: { x: 6, y: 6 } });
+      await p.locator(".orbe[data-modelo='direcional']").waitFor();
+      const centro = await p.locator(".orbe-dpad").boundingBox();
+      const alvo = await p.locator(".orbe-item[data-acao='estudio']").boundingBox();
+      await p.mouse.move(centro.x + centro.width / 2, centro.y + centro.height / 2);
+      await p.mouse.down();
+      await p.mouse.move(alvo.x + alvo.width / 2, alvo.y + alvo.height / 2, { steps: 12 });
+      await p.mouse.up();
+      await p.getByRole("dialog", { name: "Estúdio" }).waitFor();
+    }],
+    ["trilho-salto", "trilhoSalto", async (p) => { await p.locator(".trilho-indicador.salto").waitFor(); await entrar(p, "Jogos"); await p.waitForTimeout(650); if (!(await p.locator(".trilho-indicador.salto").isVisible())) throw new Error("indicador do Salto sumiu"); }],
+    ["trilho-pilula", "trilhoPilula", async (p) => { await p.locator(".trilho-indicador.pilula").waitFor(); await entrar(p, "Jogos"); await p.waitForTimeout(550); }],
+    ["trilho-salto-inferior", "trilhoSaltoInferior", async (p) => { await p.locator(".trilho-indicador.salto").waitFor(); await p.waitForTimeout(300); }],
+    ["estudio-trilho-movimento", "trilhoSalto", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Geral"); await p.getByRole("button", { name: /Salto/ }).waitFor(); const sel = p.locator(".trilho-modelo[aria-pressed='true']"); if ((await sel.getAttribute("data-modelo")) !== "salto") throw new Error("modelo Salto não está marcado"); await sel.scrollIntoViewIfNeeded(); await p.waitForTimeout(250); }],
+    ["trilho-onda", "categorias", async (p) => {
+      const itens = p.locator(".trilho-item");
+      const caixa = await itens.nth(2).boundingBox();
+      await p.mouse.move(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2);
+      await p.mouse.down();
+      await p.waitForTimeout(450);
+      const alvo = await itens.nth(4).boundingBox();
+      await p.mouse.move(alvo.x + alvo.width / 2, alvo.y + alvo.height / 2, { steps: 14 });
+      await p.locator(".trilho-nome").waitFor();
+      await p.waitForTimeout(250);
+    }],
+    ["estudio-visual-papel", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Papel de parede"); await p.getByRole("button", { name: "Papel Oceano" }).waitFor(); }],
     ["orbe-menu", "categorias", async (p) => { await abrirMenuVazio(p, ".cat-corpo"); await p.waitForTimeout(300); }],
     ["barra-embaixo", "barraEmbaixo", livre],
+    ["super-ilha-repouso", "superIlha", async (p) => { await p.locator(".ilha.super .face").waitFor(); if (await p.locator(".ilha-topo .marvin-marca").count()) throw new Error("ilha fechada não mostra ícone do Marvin"); if (await p.locator(".ilha-topo").getByText("Marvin").count()) throw new Error("ilha fechada não escreve Marvin"); }],
+    ["super-ilha-segurando", "superIlha", async (p) => { const b = await p.locator(".ilha-topo").boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.locator(".ilha.segurando .ilha-progresso").waitFor(); await p.waitForTimeout(300); await p.mouse.up(); }],
+    ["super-ilha-painel", "categorias", async (p) => { await p.locator(".ilha.super").waitFor(); await p.locator(".ilha-topo").click(); await p.getByRole("button", { name: /Falar com o Marvin/ }).waitFor(); await p.getByRole("button", { name: "Abrir o Marvin já ouvindo" }).waitFor(); }],
+    ["ilha-sem-marvin", "ilhaNormal", async (p) => { await p.locator(".ilha").waitFor(); if (await p.locator(".ilha.super").count()) throw new Error("sem Marvin não pode virar super ilha"); }],
     ["ilha-aberta", "categorias", async (p) => { await p.locator(".ilha-topo").click(); await p.getByRole("button", { name: /^Dispensar/ }).first().waitFor(); }],
     ["ilha-resposta", "categorias", async (p) => { await p.locator(".ilha-topo").click(); await p.getByRole("button", { name: "Responder" }).click(); await p.getByPlaceholder("Sua resposta").fill("Chego às oito"); }],
     ["visual-fundo", "categorias", async (p) => { await p.getByRole("button", { name: "Abrir o Estúdio" }).click(); await p.getByRole("button", { name: "Meu fundo ou foto" }).waitFor(); }],
@@ -219,7 +283,7 @@ export default {
     ["categorias-pagina", "categorias", async (p) => { await entrar(p, "Social e notícias"); await p.getByText(/\d+ apps?$/).first().waitFor(); }],
     ["categorias-pagina-longa", "categorias", async (p) => { await entrar(p, "Ferramentas e mais"); await p.getByText(/\d+ apps?$/).first().waitFor(); }],
     ["categorias-bloqueado", "categoriasBloqueado", async (p) => { await entrar(p, "Jogos"); const n = await p.getByRole("button", { name: /^Adicionar apps a/ }).count(); if (n) throw new Error("layout bloqueado não deveria mostrar Adiciona"); }],
-    ["categorias-menu-app", "categorias", async (p) => { await entrar(p, "Jogos"); await p.getByRole("button", { name: "Corrida Neon" }).click({ button: "right" }); await p.getByRole("dialog", { name: "Corrida Neon" }).waitFor(); await p.getByRole("button", { name: /favoritos/ }).waitFor(); }],
+    ["categorias-menu-app", "categorias", async (p) => { await entrar(p, "Jogos"); await p.getByRole("button", { name: "Corrida Neon" }).click({ button: "right" }); await p.getByRole("dialog", { name: "Corrida Neon" }).waitFor(); await p.getByRole("button", { name: /nos favoritos/ }).waitFor(); }],
     ["categorias-mover", "categorias", async (p) => { await entrar(p, "Jogos"); await p.getByRole("button", { name: "Corrida Neon" }).click({ button: "right" }); await p.getByRole("button", { name: /Mover para categoria/ }).click(); await p.getByRole("dialog", { name: /Mover Corrida Neon/ }).waitFor(); }],
     ["categorias-mover-feito", "categorias", async (p) => {
       await entrar(p, "Jogos"); await p.getByRole("button", { name: "Corrida Neon" }).click({ button: "right" }); await p.getByRole("button", { name: /Mover para categoria/ }).click();
@@ -247,7 +311,7 @@ export default {
     ["estudio-busca", "categorias", async (p) => { await abrirEstudio(p); await p.getByLabel("Buscar no Estúdio").fill("fonte grande"); await p.getByRole("button", { name: /Acessibilidade: fonte/ }).waitFor(); }],
     ["estudio-acessibilidade", "categorias", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Acessibilidade"); await p.getByText("Tamanho da fonte").waitFor(); }],
     ["estudio-padrao-recomendado", "categorias", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Geral"); await p.getByRole("button", { name: "Aplicar o padrão recomendado" }).waitFor(); }],
-    ["categorias-trilho-rotulos", "trilhoRotulos", async (p) => { await p.locator(".trilho[data-rotulos='sempre'] .trilho-rotulo").first().waitFor(); }],
+    ["categorias-trilho-rotulos", "trilhoRotulos", async (p) => { await p.locator(".trilho-item").first().waitFor(); if (await p.locator(".trilho-rotulo").count()) throw new Error("trilho ainda mostra nomes"); }],
     ["dicas-gestos", "dicas", async (p) => { await p.getByRole("button", { name: "Entendi", exact: true }).waitFor(); }],
     ["widget-externo-aguardando-erro", "externoPendente", async (p) => { await p.getByRole("button", { name: "Religar widget" }).waitFor(); await p.getByText(/Aparece no aparelho|Carregando o widget/).first().waitFor(); }],
     ["estudio-conta", "categorias", async (p) => { await abrirEstudio(p); await aba(p, "Configurações"); await aba(p, "Conta"); await p.getByText("demo@vetorial.tech").waitFor(); }],

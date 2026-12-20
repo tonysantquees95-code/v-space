@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { tipoNaIlha, veiculo } from "../src/ilha.ts";
+import { tipoNaIlha, veiculo, toqueNaIlha, cancelaSegurar, SEGURAR_MARVIN_MS } from "../src/ilha.ts";
 
 const a = (pacote, titulo, extra = {}) => ({ pacote, titulo, texto: "", ...extra });
 test("ilha: mensagem, e-mail e banco são avisos passageiros", () => {
@@ -18,4 +18,18 @@ test("ilha: corrida, entrega e rota ficam; propaganda não entra", () => {
   assert.equal(tipoNaIlha(a("com.qualquer.app", "Olá")), null);
   assert.equal(veiculo(a("com.ubercab", "")), "carro");
   assert.equal(veiculo(a("br.com.brainweb.ifood", "")), "moto");
+});
+
+test("ilha interligada: toque sempre abre a ilha normal, mesmo parada com Marvin", () => {
+  assert.equal(toqueNaIlha({ marvin: true, parada: true, aberta: false }), "painel");
+  assert.equal(toqueNaIlha({ marvin: true, parada: false, aberta: false }), "painel");
+  assert.equal(toqueNaIlha({ marvin: true, parada: true, aberta: true }), "painel");
+  assert.equal(toqueNaIlha({ marvin: false, parada: true, aberta: false }), "painel");
+});
+test("ilha interligada: segurar é ~800ms e arrastar cancela (gestos antigos mandam)", () => {
+  assert.equal(SEGURAR_MARVIN_MS, 800);
+  assert.equal(cancelaSegurar(0, 0), false);
+  assert.equal(cancelaSegurar(5, 5), false);
+  assert.equal(cancelaSegurar(0, 40), true);
+  assert.equal(cancelaSegurar(70, 0), true);
 });
