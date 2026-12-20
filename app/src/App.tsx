@@ -352,7 +352,7 @@ export default function App() {
       {mover && porPacote.get(mover) && <EscolherCategoria app={porPacote.get(mover)!} categorias={banco.categorias.filter((c) => !ehDinamica(c))} atual={categoriaDe(banco, porPacote.get(mover)!)} aoFechar={() => setMover(null)} aoEscolher={(id) => mudar((b) => moverParaCategoria(b, mover, id))} />}
       {novaCat && <NovaCategoria aoFechar={() => setNovaCat(false)} aoSalvar={({ nome, icone, cor, conteudo }) => { const r = criarCategoria(banco, nome, icone, { cor, conteudo }); if (!r.ok) falar("Limite de categorias atingido."); else setBanco(r.banco); }} />}
       {organizar && <Organizar banco={banco} apps={apps} token={sessao?.token ?? ""} aoPedirConta={() => { setOrganizar(false); setPedirConta(true); }} aoMudar={mudar} aoFechar={() => setOrganizar(false)} />}
-      {busca && <Busca apps={visiveis} aoFechar={() => setBusca(false)} aoAbrirApp={abrir}
+      {busca && <Busca apps={visiveis} aoFechar={() => setBusca(false)} aoAbrirApp={abrir} aoMenu={(pacote) => { marcarDicaVista("segurar"); setMenu({ pacote, origem: "gaveta" }); }}
         aoAjuste={(destino) => { setBusca(false); if (destino === "@organizar") setOrganizar(true); else { setGaveta(null); setEstudio(destino as AbaEstudio); } }}
         aoWeb={(url) => { setBusca(false); void motor.abrirUrl(url).catch(() => falar("Não consegui abrir o navegador.")); }} />}
       {pedirConta && <Conta aparelho={aparelhoLocal()} motivo="Entre com o Vetorial ID para usar a inteligência artificial." aoEntrar={(s) => { guardarSessao(s); setSessao(s); setPedirConta(false); setOrganizar(true); }} aoFechar={() => setPedirConta(false)} />}

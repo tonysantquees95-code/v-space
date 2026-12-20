@@ -31,14 +31,15 @@ export function tipoNaIlha(a: AvisoParaIlha): TipoNaIlha | null {
   return null;
 }
 
-/** Super ilha (Fase 1): com o Marvin instalado, a ilha da home vira a porta dele.
+/** Ilha interligada ao Marvin (Fase 1): a ilha continua a de sempre — preta, minimalista, olhinhos —
+ *  sem ícone ao lado dos olhinhos (Toni não gostou; sinalização pensamos depois), sem luz dourada, sem nome escrito.
  *  SEGURANÇA: a ilha só ABRE o Marvin — nunca manda texto/comando (outro app poderia mandar "apaga…").
  *  Quem ouve, confirma e executa é o Marvin; confirmação nunca pela ilha. */
 export const SEGURAR_MARVIN_MS = 800;
-/** Toque: parada abre a janela do Marvin; com música/aviso/corrida na ilha, o toque continua abrindo o painel
- *  (não rouba o gesto de quem está vendo o conteúdo) — o Marvin fica no botão do painel e no segurar. */
-export function toqueNaIlha(o: { marvin: boolean; parada: boolean; aberta: boolean }): "marvin" | "painel" {
-  return o.marvin && o.parada && !o.aberta ? "marvin" : "painel";
+/** Toque: sempre abre a ilha normal (o painel de hoje), tenha Marvin ou não.
+ *  O Marvin se abre pelo botãozinho dentro da ilha aberta, ou segurando a ilha (abre já falando). */
+export function toqueNaIlha(_o: { marvin: boolean; parada: boolean; aberta: boolean }): "painel" {
+  return "painel";
 }
 /** Segurar só vale parado: arrastar (puxar para baixo / jogar para a direita) cancela e o gesto antigo manda. */
 export function cancelaSegurar(dx: number, dy: number): boolean {

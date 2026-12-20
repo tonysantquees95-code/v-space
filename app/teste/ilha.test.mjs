@@ -20,13 +20,13 @@ test("ilha: corrida, entrega e rota ficam; propaganda não entra", () => {
   assert.equal(veiculo(a("br.com.brainweb.ifood", "")), "moto");
 });
 
-test("super ilha: toque parada abre o Marvin; com conteúdo ou sem Marvin, abre o painel", () => {
-  assert.equal(toqueNaIlha({ marvin: true, parada: true, aberta: false }), "marvin");
+test("ilha interligada: toque sempre abre a ilha normal, mesmo parada com Marvin", () => {
+  assert.equal(toqueNaIlha({ marvin: true, parada: true, aberta: false }), "painel");
   assert.equal(toqueNaIlha({ marvin: true, parada: false, aberta: false }), "painel");
   assert.equal(toqueNaIlha({ marvin: true, parada: true, aberta: true }), "painel");
   assert.equal(toqueNaIlha({ marvin: false, parada: true, aberta: false }), "painel");
 });
-test("super ilha: segurar é ~800ms e arrastar cancela (gestos antigos mandam)", () => {
+test("ilha interligada: segurar é ~800ms e arrastar cancela (gestos antigos mandam)", () => {
   assert.equal(SEGURAR_MARVIN_MS, 800);
   assert.equal(cancelaSegurar(0, 0), false);
   assert.equal(cancelaSegurar(5, 5), false);

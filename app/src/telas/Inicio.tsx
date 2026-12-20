@@ -83,7 +83,9 @@ function CorpoCategorias(props: Props) {
     ...visiveis.map((c) => ({ id: c.id, nome: c.nome, icone: c.icone, cor: c.cor, acao: false })),
     ...(pode ? [{ id: "@nova", nome: "Nova categoria", icone: "mais" as const, cor: undefined, acao: true }] : []),
     { id: "@ia", nome: "Organizar com IA", icone: "brilho" as const, cor: undefined, acao: true },
-    { id: "@buscar", nome: "Pesquisar apps", icone: "pesquisa" as const, cor: undefined, acao: true },
+    // na barra lateral a lupinha fica fixa embaixo, fora da rolagem (pedido do Toni: achar app rápido);
+    // na barra de baixo ela segue dentro do trilho, grudada na ponta
+    ...(lateral ? [] : [{ id: "@buscar", nome: "Pesquisar apps", icone: "pesquisa" as const, cor: undefined, acao: true }]),
     { id: "@estudio", nome: "Estúdio", icone: "engrenagem" as const, cor: undefined, acao: true },
   ];
   const [onda, setOnda] = useState<{ foco: string; pos: number } | null>(null);
@@ -225,6 +227,11 @@ function CorpoCategorias(props: Props) {
         </span>
       )}
         {onda && <span className="trilho-nome" aria-hidden style={lateral ? { top: onda.pos } : { left: onda.pos }}>{itensTrilho.find((i) => i.id === onda.foco)?.nome}</span>}
+        {lateral && (
+          <button type="button" className="trilho-busca-fixa" aria-label="Pesquisar apps" onClick={() => aoGaveta(true)}>
+            <Icone nome="pesquisa" tam={22} />
+          </button>
+        )}
       </div>
       {!props.semDicas && <DicaGestos ordem={["categorias", "orbe", "cima", "dois-dedos", "segurar"]} trilhoInferior={banco.trilho === "inferior"} />}
     </div>
