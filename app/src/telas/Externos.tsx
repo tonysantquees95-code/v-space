@@ -9,7 +9,7 @@ import type { Widget } from "../dados.ts";
  */
 /** Um mesmo widget pode estar na home E na miniatura do Estúdio: guarda todos os retângulos e usa o maior (a home). */
 const registro = new Map<number, Set<HTMLElement>>();
-let oculto = false;
+const ocultosPor = new Set<string>();
 let laco = 0;
 let ultimo = "";
 let fimEventos: (() => void) | null = null;
@@ -18,7 +18,9 @@ let sujo = true;
 let ultimoQuadro = 0;
 const marcarSujo = () => { sujo = true; };
 
-export function ocultarExternos(valor: boolean) { oculto = valor; }
+/** Várias janelas podem pedir para esconder ao mesmo tempo (camadas do app, editor do relógio, editor da ilha):
+ * cada uma usa a sua chave e o widget real só volta quando todas soltarem. */
+export function ocultarExternos(valor: boolean, chave = "app") { if (valor) ocultosPor.add(chave); else ocultosPor.delete(chave); }
 
 const rolavel = (el: HTMLElement): boolean => { const s = getComputedStyle(el).overflowY; return (s === "auto" || s === "scroll") && el.scrollHeight > el.clientHeight + 1; };
 function rolador(el: HTMLElement | null): HTMLElement | null { for (let p = el?.parentElement ?? null; p; p = p.parentElement) if (rolavel(p)) return p; return null; }
@@ -43,7 +45,7 @@ function quadro(agora = 0) {
   if (!sujo && agora - ultimoQuadro < 500) return;
   sujo = false; ultimoQuadro = agora;
   const itens: ItemExterno[] = [];
-  if (!oculto && !document.hidden) {
+  if (!ocultosPor.size && !document.hidden) {
     for (const [id, els] of registro) {
       const el = [...els].filter((e) => e.isConnected).sort((a, b) => { const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return rb.width * rb.height - ra.width * ra.height; })[0];
       if (!el) continue;

@@ -341,7 +341,7 @@ export function Inicio(props: Props) {
         } }}>
       {cena && <div className="cena" aria-hidden style={{ backgroundImage: `url("${cena}")` }} />}
       {!v.cena && t.fundo === "foto" && papel && <><div className="papel" aria-hidden style={{ backgroundImage: `url(${papel})`, filter: `blur(${t.desfoque}px) saturate(${t.saturacao}%)` }} /><div className="papel-escuro" aria-hidden data-papel-claro={luminanciaPapel !== null && luminanciaPapel > 0.35} style={{ opacity: escurecimento }} /><div className="papel-tom" aria-hidden style={tomDoPapel(t)} /></>}
-      {v.ilha && <Ilha visual={v} musicaLigada={banco.musica} aoAbrirApp={aoAbrirApp} />}
+      {v.ilha && <Ilha visual={v} musicaLigada={banco.musica} aoAbrirApp={aoAbrirApp} aoMudarVisual={banco.bloqueado ? undefined : props.aoMudarVisual} />}
       {banco.modo !== "categorias" && <header className="inicio-topo" data-ilha={v.ilha}>
         {banco.relogio && banco.modo !== "minimalista" ? <HoraGrande visual={v} aoMudarVisual={banco.bloqueado ? undefined : props.aoMudarVisual} /> : <div />}
         <button type="button" onClick={aoEstudio} aria-label="Abrir o Estúdio" className="botao-vidro inicio-estudio"><Icone nome="estudio" /></button>

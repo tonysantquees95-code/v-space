@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { CORES_RELOGIO, FONTES_RELOGIO, RELOGIOS, visualPadrao, type Visual } from "../visual.ts";
 import { Icone } from "../icones";
 import { Interruptor, usePressaoLonga } from "../ui";
+import { ocultarExternos } from "./Externos";
 
 export function useAgora(ms = 1000): Date {
   const [agora, setAgora] = useState(() => new Date());
@@ -172,6 +173,9 @@ export function RelogioAmostra({ estilo, v }: { estilo: Estilo; v: Visual }) {
 export function EditorRelogio({ visual, aoMudar, aoFechar }: { visual: Visual; aoMudar: (v: Visual) => void; aoFechar: () => void }) {
   const d = useAgora(1000);
   const mudar = (parte: Partial<Visual>) => aoMudar({ ...visual, ...parte });
+  // o widget real de outro app (ex.: a barra do Google) é desenhado pelo Android POR CIMA da tela web:
+  // enquanto o editor está aberto ele some, para nada ficar sobreposto à personalização
+  useEffect(() => { ocultarExternos(true, "editor-relogio"); return () => ocultarExternos(false, "editor-relogio"); }, []);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") aoFechar(); };
     window.addEventListener("keydown", tecla);
