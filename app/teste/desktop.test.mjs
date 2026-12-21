@@ -64,6 +64,13 @@ test("motor desktop não finge o que é só do Android", () => {
 
 test("auditoria: ícones do bundle existem e comandos pesados são async", async () => {
   const { existsSync } = await import("node:fs");
+  // Ícones são binários não versionados: no CI eles não vêm no checkout,
+  // então gera a partir de app/assets/icon-only.png antes de conferir.
+  if (conf.bundle.icon.some((icone) => !existsSync(new URL(`../../desktop/src-tauri/${icone}`, import.meta.url)))) {
+    const { execFileSync } = await import("node:child_process");
+    const { fileURLToPath } = await import("node:url");
+    execFileSync(process.execPath, [fileURLToPath(new URL("../../desktop/gerar-icones.mjs", import.meta.url))], { stdio: "inherit" });
+  }
   for (const icone of conf.bundle.icon) assert.ok(existsSync(new URL(`../../desktop/src-tauri/${icone}`, import.meta.url)), icone);
   assert.ok(rust.includes("async fn listar_programas") && rust.includes("async fn abrir_programa"));
   assert.ok(rust.includes("Name[pt_BR]=") && rust.includes("TryExec=") && rust.includes("user-dirs.dirs"));
