@@ -67,8 +67,13 @@ export function pontuar(texto: string, q: string): number {
   const t = normalizar(texto), b = normalizar(q);
   if (!b) return 0;
   if (t.startsWith(b)) return 3;
-  if (t.split(/[^a-z0-9]+/).some((p) => p.startsWith(b))) return 2;
-  return t.includes(b) ? 1 : 0;
+  const palavras = t.split(/[^a-z0-9]+/).filter(Boolean);
+  if (palavras.some((p) => p.startsWith(b))) return 2;
+  if (t.includes(b)) return 1;
+  // vários termos em qualquer ordem: "code visual" acha "Visual Studio Code"
+  const termos = b.split(/\s+/).filter(Boolean);
+  if (termos.length > 1 && termos.every((termo) => palavras.some((p) => p.startsWith(termo)) || t.includes(termo))) return 1;
+  return 0;
 }
 
 /** Apps que casam, do melhor para o pior; empate: os abertos há pouco primeiro, depois ordem alfabética. */
@@ -78,7 +83,8 @@ export function buscarApps(apps: AppInfo[], q: string, recentes: string[] = []):
     .sort((x, y) => y.p - x.p || r(x.a.pacote) - r(y.a.pacote) || normalizar(x.a.nome).localeCompare(normalizar(y.a.nome), "pt-BR") || x.a.pacote.localeCompare(y.a.pacote)).map((x) => x.a);
 }
 
-export function buscarAjustes(q: string): Ajuste[] {
+const SO_ANDROID = new Set(["Launcher padrão", "Espaço seguro (banco e governo)", "Fontes do papel e aplicar no Android", "Selos e ponto em app novo"]);
+export function buscarAjustes(q: string, android = true): Ajuste[] {
   const termos = normalizar(q).split(/\s+/).filter(Boolean);
   if (!termos.length) return [];
   const pontos = (a: Ajuste): number => {
@@ -90,17 +96,17 @@ export function buscarAjustes(q: string): Ajuste[] {
     }
     return total;
   };
-  return AJUSTES.map((a) => ({ a, p: pontos(a) })).filter((x) => x.p > 0).sort((x, y) => y.p - x.p).map((x) => x.a);
+  return AJUSTES.filter((a) => android || !SO_ANDROID.has(a.titulo)).map((a) => ({ a, p: pontos(a) })).filter((x) => x.p > 0).sort((x, y) => y.p - x.p).map((x) => x.a);
 }
 
 export interface LinkWeb { id: string; nome: string; url: string }
-export function linksWeb(q: string): LinkWeb[] {
+export function linksWeb(q: string, android = true): LinkWeb[] {
   const t = q.trim().slice(0, 200);
   if (!t) return [];
   const e = encodeURIComponent(t);
   return [
     { id: "google", nome: `Pesquise na web por “${t}”`, url: `https://www.google.com/search?q=${e}` },
-    { id: "play", nome: `Pesquisar “${t}” no Google Play`, url: `https://play.google.com/store/search?q=${e}&c=apps` },
+    ...(android ? [{ id: "play", nome: `Pesquisar “${t}” no Google Play`, url: `https://play.google.com/store/search?q=${e}&c=apps` }] : []),
     { id: "youtube", nome: `Pesquisar “${t}” no YouTube`, url: `https://www.youtube.com/results?search_query=${e}` },
     { id: "mapas", nome: `Procurar “${t}” no Google Maps`, url: `https://www.google.com/maps/search/?api=1&query=${e}` },
     { id: "wiki", nome: `Procurar “${t}” na Wikipédia`, url: `https://pt.wikipedia.org/w/index.php?search=${e}` },
@@ -129,4 +135,18 @@ export function usosDosApps(): Record<string, number> {
 }
 function contarUso(pacote: string): void {
   try { const u = usosDosApps(); u[pacote] = (u[pacote] ?? 0) + 1; const top = Object.entries(u).sort((a, b) => b[1] - a[1]).slice(0, 300); localStorage.setItem(CH_USOS, JSON.stringify(Object.fromEntries(top))); } catch { /* sem armazenamento */ }
+}
+
+/** Pastas e ajustes do sistema na busca (desktop): digitar encontra e Enter abre. */
+export interface ItemSistema { id: string; nome: string; chaves: string }
+export const AJUSTES_SISTEMA: ItemSistema[] = [
+  { id: "sistema", nome: "Configurações do sistema", chaves: "configuracoes ajustes sistema painel controle" },
+  { id: "wifi", nome: "Wi-Fi e rede", chaves: "wifi rede internet bluetooth conexao" },
+  { id: "bateria", nome: "Energia e bateria", chaves: "energia bateria brilho tela suspensao" },
+  { id: "inicio", nome: "Tela inicial e área de trabalho", chaves: "inicio area trabalho desktop papel parede" },
+];
+export function buscarItensSistema<T extends ItemSistema>(itens: readonly T[], q: string): T[] {
+  const termos = normalizar(q).split(/\s+/).filter(Boolean);
+  if (!termos.length) return [];
+  return itens.filter((i) => termos.every((t) => pontuar(i.nome, t) > 0 || i.chaves.split(" ").some((c) => c.startsWith(t))));
 }

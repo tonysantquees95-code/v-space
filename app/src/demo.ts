@@ -57,7 +57,7 @@ export const motorDemo: Motor = {
   configurarIlha: async () => undefined,
   musicaPermitida: async () => true,
   pedirMusica: async () => avisar("(demonstração) abriria o acesso às notificações"),
-  musica: async () => (!demoFlag("demo.musica") ? { tem: false } : { tem: true, pacote: "com.deezer.android", app: "Deezer", titulo: "From Now On", artista: "The Features", tocando: demoTocando }),
+  musica: async () => (!demoFlag("demo.musica") ? { tem: false } : { tem: true, pacote: "com.deezer.android", app: "Deezer", titulo: "From Now On", artista: "The Features", tocando: demoTocando, capa: `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f43f5e"/><stop offset="1" stop-color="#fb923c"/></linearGradient></defs><rect width="96" height="96" fill="url(#g)"/></svg>')}` }),
   musicaComando: async (a) => { if (a === "pausar" || a === "parar") demoTocando = false; else if (a === "tocar") demoTocando = true; else avisar(`(demonstração) ${a}`); },
   sistema: async () => ({ wifi: true, movel: true, volume: 40 }),
   mostrarVolume: async () => avisar("(demonstração) mostraria o volume"),

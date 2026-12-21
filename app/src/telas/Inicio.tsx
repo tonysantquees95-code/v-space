@@ -4,7 +4,7 @@ import { DICAS, lerDicasVistas, marcarDicaVista, marcarTodasDicasVistas, proxima
 import { assinarRelogio } from "../selos";
 import { CATEGORIAS_PADRAO, type AcaoGesto, type AppInfo, type Banco } from "../dados.ts";
 import { appsDaCategoria, contagens } from "../categorias.ts";
-import { usosDosApps } from "../busca.ts";
+import { appsRecentes, usosDosApps } from "../busca.ts";
 import { ehDinamica } from "../dados.ts";
 import { Icone } from "../icones";
 import { comportamentoRolagem, usePressaoLonga } from "../ui";
@@ -51,6 +51,26 @@ interface Props {
   aoAbrirApp: (pacote: string) => void; aoMenuApp: (pacote: string, origem: "tela" | "dock") => void; aoAbrirPasta: (id: string) => void;
   aoGaveta: (busca: boolean) => void; aoGesto?: (a: AcaoGesto) => void; aoEstudio: () => void; aoMenuVazio: (p: { x: number; y: number }) => void; papel: string | null;
   aoMudarWidgets?: (ws: Banco["widgets"]) => void; aoMudarVisual?: (v: Visual) => void; aoMenuFavorito?: (pacote: string) => void; aoMenuCategoria?: (pacote: string) => void; aoAdicionarFavorito?: () => void; aoAdicionarNaCategoria?: (id: string) => void; aoOrganizar?: () => void; aoNovaCategoria?: () => void; abaInicial?: string; semDicas?: boolean;
+  /** Desktop: pastas-portais na tela inicial (espelho das pastas reais; só abrir, nunca apagar) */
+  pastasPc?: { id: string; nome: string }[]; aoAbrirPastaPc?: (id: string) => void;
+}
+
+/** Pastas-portais do computador (desktop): espelho das pastas reais, só abrir. */
+export function PortaisPc({ pastas, aoAbrir }: { pastas?: { id: string; nome: string }[]; aoAbrir?: (id: string) => void }) {
+  if (!pastas?.length) return null;
+  return (
+    <section className="portais" aria-label="Pastas do computador">
+      <h2 className="cat-secao">Pastas</h2>
+      <div className="portais-grade">
+        {pastas.map((p) => (
+          <button key={p.id} type="button" className="portal" onClick={() => aoAbrir?.(p.id)} aria-label={`Abrir a pasta ${p.nome}`}>
+            <span className="portal-icone" aria-hidden><Icone nome="pasta" tam={22} /></span>
+            <span className="portal-nome">{p.nome}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 /** Trilho + página: a tela inicial só com widgets e favoritos; cada categoria é uma página. */
@@ -197,7 +217,15 @@ function CorpoCategorias(props: Props) {
             {ativa ? (
               <header className="cat-cabeca cat-abre" key={`cab-${aba}`}><h2 className="cat-titulo" style={ativa.cor ? { color: ativa.cor } : undefined}>{ativa.nome}</h2><p className="cat-sub">{lista.length} {lista.length === 1 ? "app" : "apps"}{ativa.conteudo === "mais-usados" && !lista.length ? " · abra apps pelo V-Space e eles aparecem aqui" : ""}</p></header>
             ) : (
-              <><AreaWidgets widgets={banco.widgets} bloqueado={banco.bloqueado} aoMudar={props.aoMudarWidgets ?? nada} /><MiniPlayer ligado={banco.musica} aoAbrirApp={aoAbrirApp} opc={banco.musicaOpc} /><h2 className="cat-secao">Favoritos</h2></>
+              <><AreaWidgets widgets={banco.widgets} bloqueado={banco.bloqueado} aoMudar={props.aoMudarWidgets ?? nada} /><MiniPlayer ligado={banco.musica} aoAbrirApp={aoAbrirApp} opc={banco.musicaOpc} />
+              <PortaisPc pastas={props.pastasPc} aoAbrir={props.aoAbrirPastaPc} />
+              {!!props.pastasPc?.length && (() => { const rec = appsRecentes().map((x) => porPacote.get(x)).filter((a): a is AppInfo => !!a && !banco.ocultos.includes(a.pacote)).slice(0, 8); return rec.length ? (
+                    <section className="recentes" aria-label="Programas recentes"><h2 className="cat-secao">Recentes</h2>
+                    <div className="recentes-prateleira">
+                      {rec.map((a) => <button key={a.pacote} type="button" className="recente-chip" onClick={() => aoAbrirApp(a.pacote)}><Glifo app={a} /><span>{a.nome}</span></button>)}
+                    </div></section>
+                  ) : null; })()}
+              <h2 className="cat-secao">Favoritos</h2></>
             )}
             <div className="cat-grade cat-abre" key={`grade-${aba}`} {...eventosVazio}>
           {lista.map((a) => <IconeApp key={a.pacote} app={a} rotulo={t.rotulos} className="app-cel" aoAbrir={() => aoAbrirApp(a.pacote)} aoLonga={() => (ativa ? (aoMenuCategoria ?? nada) : (aoMenuFavorito ?? nada))(a.pacote)} />)}
@@ -217,7 +245,7 @@ function CorpoCategorias(props: Props) {
         {itensTrilho.map((i) => (
           <button key={i.id} type="button" data-trilho-id={i.id} className={`trilho-item${i.id === "@nova" ? " trilho-tracejado" : ""}${onda?.foco === i.id ? " foco" : ""}`}
             style={{ ...(i.cor ? ({ "--cor-cat": i.cor } as React.CSSProperties) : {}), ...estiloOnda(i.id) }} data-cor={!!i.cor}
-            aria-pressed={!i.acao && aba === i.id} aria-label={i.id === "@estudio" ? "Abrir o Estúdio" : i.id === "inicio" ? "Favoritos e widgets" : i.acao ? i.nome : `${i.nome}, ${cont[i.id] ?? 0} apps`}
+            title={i.nome} aria-current={!i.acao && aba === i.id ? "page" : undefined} aria-label={i.id === "@estudio" ? "Abrir o Estúdio" : i.id === "inicio" ? "Favoritos e widgets" : i.acao ? i.nome : `${i.nome}, ${cont[i.id] ?? 0} apps`}
             onClick={() => (i.acao ? executarAcaoTrilho(i.id) : setAba(i.id))}><span className="trilho-icone" data-oculto={movimento !== "onda" && !!indicador && focoTrilho === i.id || undefined}><Icone nome={i.icone} tam={22} /></span></button>
         ))}
       </nav>
@@ -263,6 +291,7 @@ function CorpoMinimalista(props: Props) {
         <li><button type="button" className="mini-item mini-todos" onClick={() => aoGaveta(false)}>Todos os apps</button></li>
         <li><button type="button" className="mini-item mini-todos" onClick={() => aoGaveta(true)}>Pesquisar</button></li>
       </ul>
+      <PortaisPc pastas={props.pastasPc} aoAbrir={props.aoAbrirPastaPc} />
     </div>
   );
 }
@@ -294,6 +323,7 @@ function CorpoBlocos(props: Props) {
         {bloco("inicio", "Favoritos", favs)}
         {cats.map((c) => bloco(c.id, c.nome, appsDaCategoria(banco, todos, c.id, usos), c.cor))}
       </div>
+      <PortaisPc pastas={props.pastasPc} aoAbrir={props.aoAbrirPastaPc} />
     </div>
   );
 }
@@ -310,7 +340,6 @@ export function tomDoPapel(t: { temperatura: number; vinheta: number; luz?: "nen
 export function Inicio(props: Props) {
   const { banco, porPacote, aoAbrirApp, aoMenuApp, aoAbrirPasta, aoGaveta, aoGesto, aoEstudio, aoMenuVazio, papel } = props;
   const toqueDuplo = useRef<{ t: number; x: number; y: number } | null>(null);
-  const agora = useRelogio();
   const pager = useRef<HTMLDivElement>(null);
   const [pg, setPg] = useState(0);
   const toque = useRef<{ x: number; y: number } | null>(null);
