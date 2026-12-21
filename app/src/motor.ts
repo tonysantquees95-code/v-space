@@ -40,7 +40,7 @@ export interface Motor {
   eventos(): Promise<Evento[]>;
   sobreporPermitido(): Promise<boolean>;
   pedirSobrepor(): Promise<void>;
-  configurarIlha(o: { fora: boolean; avisos: boolean; sigilo: boolean }): Promise<void>;
+  configurarIlha(o: { fora: boolean; avisos: boolean; sigilo: boolean; forma: string; face: string; barraPreta: boolean }): Promise<void>;
   musicaPermitida(): Promise<boolean>;
   pedirMusica(): Promise<void>;
   musica(): Promise<Musica>;
@@ -67,10 +67,6 @@ export interface Motor {
   marcarLido(id: string): Promise<boolean>;
   autenticar(): Promise<boolean>;
   definirPapelSistema(imagem: string, destino: "inicio" | "bloqueio" | "ambas"): Promise<boolean>;
-  /** Super ilha: o Marvin está instalado? (sem permissão nova — o V-Space já lista os apps) */
-  marvinInstalado(): Promise<boolean>;
-  /** Abre a janela do Marvin; ouvindo=true abre já ouvindo. Nunca manda texto/comando — só abre. */
-  abrirMarvin(ouvindo: boolean): Promise<boolean>;
   contatosPermitidos(): Promise<boolean>;
   pedirContatos(): Promise<boolean>;
   buscarContatos(texto: string): Promise<Contato[]>;
@@ -109,7 +105,7 @@ interface PluginNativo {
   eventosHoje(): Promise<{ eventos: { titulo: string; inicio: number; fim: number; diaTodo: boolean }[] }>;
   sobreporPermitido(): Promise<{ permitida: boolean }>;
   pedirSobrepor(): Promise<void>;
-  configurarIlha(o: { fora: boolean; avisos: boolean; sigilo: boolean }): Promise<void>;
+  configurarIlha(o: { fora: boolean; avisos: boolean; sigilo: boolean; forma: string; face: string; barraPreta: boolean }): Promise<void>;
   musicaPermitida(): Promise<{ permitida: boolean }>;
   pedirMusica(): Promise<void>;
   musica(): Promise<Musica>;
@@ -126,8 +122,6 @@ interface PluginNativo {
   marcarLido(o: { id: string }): Promise<{ ok: boolean }>;
   autenticar(): Promise<{ ok: boolean }>;
   definirPapelSistema(o: { imagem: string; destino: string }): Promise<void>;
-  marvinInstalado(): Promise<{ instalado: boolean }>;
-  abrirMarvin(o: { ouvindo: boolean }): Promise<{ ok: boolean }>;
   contatosPermitidos(): Promise<{ permitida: boolean }>;
   pedirContatos(): Promise<{ permitida: boolean }>;
   buscarContatos(o: { texto: string }): Promise<{ contatos: { nome: string; numero: string }[] }>;
@@ -199,8 +193,6 @@ function criarAndroid(): Motor {
         return r;
       } catch { return {}; }
     },
-    marvinInstalado: async () => { try { return (await n.marvinInstalado()).instalado === true; } catch { return false; } },
-    abrirMarvin: async (ouvindo) => { try { return (await n.abrirMarvin({ ouvindo })).ok === true; } catch { return false; } },
     contatosPermitidos: async () => { try { return (await n.contatosPermitidos()).permitida; } catch { return false; } },
     pedirContatos: async () => { try { return (await n.pedirContatos()).permitida; } catch { return false; } },
     buscarContatos: async (texto) => { try { return (await n.buscarContatos({ texto })).contatos.slice(0, 5).map((x) => ({ nome: String(x.nome).slice(0, 80), numero: String(x.numero).slice(0, 30) })); } catch { return []; } },

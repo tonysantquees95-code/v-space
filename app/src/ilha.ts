@@ -31,20 +31,63 @@ export function tipoNaIlha(a: AvisoParaIlha): TipoNaIlha | null {
   return null;
 }
 
-/** Ilha interligada ao Marvin (Fase 1): a ilha continua a de sempre — preta, minimalista, olhinhos —
- *  sem ícone ao lado dos olhinhos (Toni não gostou; sinalização pensamos depois), sem luz dourada, sem nome escrito.
- *  SEGURANÇA: a ilha só ABRE o Marvin — nunca manda texto/comando (outro app poderia mandar "apaga…").
- *  Quem ouve, confirma e executa é o Marvin; confirmação nunca pela ilha. */
-export const SEGURAR_MARVIN_MS = 800;
-/** Toque: sempre abre a ilha normal (o painel de hoje), tenha Marvin ou não.
- *  O Marvin se abre pelo botãozinho dentro da ilha aberta, ou segurando a ilha (abre já falando). */
-export function toqueNaIlha(_o: { marvin: boolean; parada: boolean; aberta: boolean }): "painel" {
-  return "painel";
-}
-/** Segurar só vale parado: arrastar (puxar para baixo / jogar para a direita) cancela e o gesto antigo manda. */
-export function cancelaSegurar(dx: number, dy: number): boolean {
-  return Math.hypot(dx, dy) > 14;
-}
+/**
+ * O desenho da ilha, em UM lugar só: a ilha da tela inicial (telas/Ilha.tsx + index.css, via variáveis
+ * --ilha-*) e a ilha por cima dos outros apps (nativo/src/IlhaFlutuante.java, constantes ILHA_*) usam
+ * exatamente estes números — é a MESMA ilha nos dois lugares (Toni, 2026-12-21). Mudou aqui, mude lá:
+ * o teste app/teste/ilha.test.mjs confere os três lados e quebra se um divergir.
+ * Tamanhos em px da web = dp do Android.
+ */
+export const ILHA_DESENHO = {
+  fundo: "#050408",
+  neon: "#22d3ee",
+  raio: 28,
+  /** forma Notch: cantos de cima menores, como extensão do recorte da câmera */
+  raioNotchCima: 12,
+  raioNotchBaixo: 26,
+  /** barra de notificações preta: a ilha encaixa nela, sem canto em cima */
+  raioBarraPretaBaixo: 26,
+  /** distância do alto (abaixo da barra de notificações) */
+  topo: 4,
+  largura: 290,
+  margem: 24,
+  /** com música ou corrida a ilha alarga para caber o player */
+  larguraMusica: 340,
+  margemMusica: 16,
+  larguraAberta: 520,
+  margemAberta: 20,
+  topoAltura: 46,
+  topoAlturaMusica: 50,
+  topoPadV: 6,
+  topoPadH: 18,
+  topoPadEsqMusica: 14,
+  topoPadDirMusica: 2,
+  topoGap: 10,
+  topoGapMusica: 8,
+  texto: 14,
+  faixaArtista: 12,
+  /** player: botões sem fundo, ícone de traço branco (nada de emoji nem círculo) */
+  controleLargura: 34,
+  controleAltura: 44,
+  controleIcone: 18,
+  controlesPadDir: 6,
+  /** a carinha: olhinhos brancos com pupila, ondas neon quando a música toca */
+  faceAltura: 24,
+  faceGap: 5,
+  olhoLargura: 15,
+  olhoAltura: 19,
+  pupila: 8,
+  pupilaEsq: 4,
+  pupilaTopo: 6,
+  ondaLargura: 3,
+  ondaAltura: 18,
+  /** painel aberto: cartões e ações */
+  itemFundo: "#ffffff14",
+  itemRaio: 18,
+  acaoFundo: "#ffffff1f",
+  acaoRaio: 20,
+  acaoAltura: 40,
+} as const;
 
 /** Corrida ou entrega: ganha o carrinho (ou a moto) andando. */
 export function veiculo(a: AvisoParaIlha): "carro" | "moto" | null {

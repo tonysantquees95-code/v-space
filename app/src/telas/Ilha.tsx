@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Icone } from "../icones";
 import { motor, type AvisoDoAparelho, type Musica } from "../motor";
 import type { Visual } from "../visual.ts";
-import { tipoNaIlha, veiculo, toqueNaIlha, cancelaSegurar, SEGURAR_MARVIN_MS } from "../ilha.ts";
+import { tipoNaIlha, veiculo, ILHA_DESENHO } from "../ilha.ts";
 import { useAgora } from "./Relogio";
 
 const TRUQUES = ["esquerda", "direita", "cima", "baixo", "sonolento", "surpreso", "vesgo", "pulinho", "girar", "piscadas"] as const;
@@ -51,19 +51,48 @@ function Carrinho({ tipo }: { tipo: "carro" | "moto" }) {
   );
 }
 
-/** Marca do Marvin (M orbital): só no botãozinho dentro da ilha aberta — na ilha fechada não vai ícone (Toni, 2026-12-19). */
-function MarcaMarvin({ tam = 34 }: { tam?: number }) {
-  return (
-    <span className="marvin-marca" style={{ width: tam, height: tam }} aria-hidden>
-      <svg viewBox="0 0 40 40" width={tam} height={tam}>
-        <ellipse cx="20" cy="20" rx="17" ry="7.5" fill="none" stroke="#f5b544" strokeWidth="1.8" opacity=".9" transform="rotate(-18 20 20)" />
-        <circle cx="20" cy="20" r="10.5" fill="#050408" stroke="#f5b544" strokeWidth="1.6" />
-        <path d="M14.5 25.5v-11l5.5 6 5.5-6v11" fill="none" stroke="#ffd88a" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx="34.5" cy="14.5" r="2.2" fill="#f5b544" />
-      </svg>
-    </span>
-  );
-}
+/** O desenho da ilha (ilha.ts) virando variáveis do CSS: a mesma fonte que a ilha flutuante usa. */
+const varsDaIlha = {
+  "--ilha-fundo": ILHA_DESENHO.fundo,
+  "--ilha-raio": `${ILHA_DESENHO.raio}px`,
+  "--ilha-raio-notch-cima": `${ILHA_DESENHO.raioNotchCima}px`,
+  "--ilha-raio-notch-baixo": `${ILHA_DESENHO.raioNotchBaixo}px`,
+  "--ilha-raio-barra-preta": `${ILHA_DESENHO.raioBarraPretaBaixo}px`,
+  "--ilha-topo": `${ILHA_DESENHO.topo}px`,
+  "--ilha-largura": `${ILHA_DESENHO.largura}px`,
+  "--ilha-margem": `${ILHA_DESENHO.margem}px`,
+  "--ilha-largura-musica": `${ILHA_DESENHO.larguraMusica}px`,
+  "--ilha-margem-musica": `${ILHA_DESENHO.margemMusica}px`,
+  "--ilha-largura-aberta": `${ILHA_DESENHO.larguraAberta}px`,
+  "--ilha-margem-aberta": `${ILHA_DESENHO.margemAberta}px`,
+  "--ilha-topo-altura": `${ILHA_DESENHO.topoAltura}px`,
+  "--ilha-topo-altura-musica": `${ILHA_DESENHO.topoAlturaMusica}px`,
+  "--ilha-topo-pad-v": `${ILHA_DESENHO.topoPadV}px`,
+  "--ilha-topo-pad-h": `${ILHA_DESENHO.topoPadH}px`,
+  "--ilha-topo-pad-esq-musica": `${ILHA_DESENHO.topoPadEsqMusica}px`,
+  "--ilha-topo-pad-dir-musica": `${ILHA_DESENHO.topoPadDirMusica}px`,
+  "--ilha-topo-gap": `${ILHA_DESENHO.topoGap}px`,
+  "--ilha-topo-gap-musica": `${ILHA_DESENHO.topoGapMusica}px`,
+  "--ilha-texto": `${ILHA_DESENHO.texto}px`,
+  "--ilha-faixa-artista": `${ILHA_DESENHO.faixaArtista}px`,
+  "--ilha-controle-largura": `${ILHA_DESENHO.controleLargura}px`,
+  "--ilha-controle-altura": `${ILHA_DESENHO.controleAltura}px`,
+  "--ilha-controles-pad-dir": `${ILHA_DESENHO.controlesPadDir}px`,
+  "--ilha-face-altura": `${ILHA_DESENHO.faceAltura}px`,
+  "--ilha-face-gap": `${ILHA_DESENHO.faceGap}px`,
+  "--ilha-olho-largura": `${ILHA_DESENHO.olhoLargura}px`,
+  "--ilha-olho-altura": `${ILHA_DESENHO.olhoAltura}px`,
+  "--ilha-pupila": `${ILHA_DESENHO.pupila}px`,
+  "--ilha-pupila-esq": `${ILHA_DESENHO.pupilaEsq}px`,
+  "--ilha-pupila-topo": `${ILHA_DESENHO.pupilaTopo}px`,
+  "--ilha-onda-largura": `${ILHA_DESENHO.ondaLargura}px`,
+  "--ilha-onda-altura": `${ILHA_DESENHO.ondaAltura}px`,
+  "--ilha-item-fundo": ILHA_DESENHO.itemFundo,
+  "--ilha-item-raio": `${ILHA_DESENHO.itemRaio}px`,
+  "--ilha-acao-fundo": ILHA_DESENHO.acaoFundo,
+  "--ilha-acao-raio": `${ILHA_DESENHO.acaoRaio}px`,
+  "--ilha-acao-altura": `${ILHA_DESENHO.acaoAltura}px`,
+} as React.CSSProperties;
 
 const PASSAGEM_MS = 7000;
 const ARRASTO = 36;
@@ -83,17 +112,10 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp }: { visual: Visual; mus
   const [respondendo, setRespondendo] = useState<string | null>(null);
   const [rascunho, setRascunho] = useState("");
   const [retorno, setRetorno] = useState("");
-  const [marvin, setMarvin] = useState(false);
-  const [segurando, setSegurando] = useState(false);
-  const [ouvindo, setOuvindo] = useState(false);
-  const segurarTimer = useRef(0);
-  const segurou = useRef(false);
-  const dedo = useRef<{ x: number; y: number } | null>(null);
   const vistos = useRef<Set<string> | null>(null);
   const y0 = useRef<number | null>(null);
   const arrastou = useRef(false);
   const ler = useCallback(() => {
-    void motor.marvinInstalado().then(setMarvin).catch(() => setMarvin(false));
     void motor.musicaPermitida().then((p) => {
       setLiberada(p);
       if (!p) { setAvisosTodos([]); setMusica({ tem: false }); return; }
@@ -179,34 +201,6 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp }: { visual: Visual; mus
       if (a && tipoNaIlha(a) === "aviso") responder(a); else setAberta(true);
     },
   });
-  // Ilha interligada: só ABRE o Marvin (janela ou já ouvindo). Nunca manda texto/comando — quem ouve/confirma/executa é ele.
-  const abrirMarvin = useCallback((jaOuvindo: boolean) => {
-    setAberta(false);
-    if (jaOuvindo) { setOuvindo(true); window.setTimeout(() => setOuvindo(false), 1600); }
-    void motor.abrirMarvin(jaOuvindo).then((ok) => { if (!ok) { setMarvin(false); setOuvindo(false); } });
-  }, []);
-  const pararSegurar = () => { window.clearTimeout(segurarTimer.current); setSegurando(false); dedo.current = null; };
-  useEffect(() => () => window.clearTimeout(segurarTimer.current), []);
-  // Segurar ~800ms parado = Marvin já ouvindo, com barra de progresso. Arrastar cancela (puxar p/ baixo e jogar p/ direita seguem mandando).
-  const gestosMarvin = marvin && !aberta ? {
-    onPointerDown: (e: React.PointerEvent) => {
-      if (e.pointerType === "mouse" && e.button !== 0) return;
-      dedo.current = { x: e.clientX, y: e.clientY }; segurou.current = false; setSegurando(true);
-      window.clearTimeout(segurarTimer.current);
-      segurarTimer.current = window.setTimeout(() => {
-        segurou.current = true; setSegurando(false); dedo.current = null;
-        try { navigator.vibrate?.(18); } catch { /* sem vibração */ }
-        abrirMarvin(true);
-      }, SEGURAR_MARVIN_MS);
-    },
-    onPointerMove: (e: React.PointerEvent) => {
-      if (dedo.current && cancelaSegurar(e.clientX - dedo.current.x, e.clientY - dedo.current.y)) pararSegurar();
-    },
-    onPointerUp: pararSegurar,
-    onPointerCancel: pararSegurar,
-    onPointerLeave: pararSegurar,
-    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
-  } : {};
   const comando = (a: "pausar" | "tocar" | "proxima" | "anterior") => { void motor.musicaComando(a).then(() => window.setTimeout(ler, 250)).catch(() => undefined); };
   const controles = (tam: number) => (
     <>
@@ -220,14 +214,12 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp }: { visual: Visual; mus
   return (
     <>
       {aberta && <button type="button" className="ilha-fora" aria-label="Fechar a ilha" onClick={() => setAberta(false)} />}
-      <section className={`ilha ${visual.forma === "Notch" ? "notch" : ""} ${aberta ? "aberta" : ""} ${marvin ? "super" : ""} ${segurando ? "segurando" : ""} ${ouvindo ? "ouvindo" : ""}`} data-estado={estado} data-marvin={marvin || undefined} aria-label={marvin ? "Ilha interligada ao Marvin" : "Ilha"}>
+      <section className={`ilha ${visual.forma === "Notch" ? "notch" : ""} ${aberta ? "aberta" : ""}`} data-estado={estado} aria-label="Ilha" style={varsDaIlha}>
         <div className="ilha-barra" {...puxar(principal)}>
-          <button type="button" className="ilha-topo" data-parada={parada} {...gestosMarvin}
-            aria-label={marvin && parada && !aberta ? "Ilha interligada ao Marvin: toque para abrir a ilha, segure para falar com ele" : parada ? (recados.length ? `Ilha, ${recados.length} não lidas` : "Ilha, nada acontecendo") : undefined} aria-expanded={aberta}
+          <button type="button" className="ilha-topo" data-parada={parada}
+            aria-label={parada ? (recados.length ? `Ilha, ${recados.length} não lidas` : "Ilha, nada acontecendo") : undefined} aria-expanded={aberta}
             onClick={() => {
               if (arrastou.current) { arrastou.current = false; return; }
-              if (segurou.current) { segurou.current = false; return; }
-              toqueNaIlha({ marvin, parada, aberta }); // toque abre a ilha normal; Marvin é no botãozinho ou segurando
               setAberta((v) => !v);
             }}>
             <Rosto face={visual.face} viva={!!(musica.tem && musica.tocando)} livre={parada && !aberta} />
@@ -237,23 +229,10 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp }: { visual: Visual; mus
             {!aberta && !recado && recados.length > 0 && <span className="ilha-conta num">{recados.length}</span>}
             {carro && <Carrinho tipo={carro} />}
           </button>
-          {tocando && !aberta && <span className="ilha-controles">{controles(18)}</span>}
-          {segurando && <span className="ilha-progresso" aria-hidden><i /></span>}
+          {tocando && !aberta && <span className="ilha-controles">{controles(ILHA_DESENHO.controleIcone)}</span>}
         </div>
         {aberta && (
           <div className="ilha-corpo">
-            {marvin && (
-              <div className="ilha-marvin">
-                <button type="button" className="ilha-marvin-abrir" onClick={() => abrirMarvin(false)}>
-                  <MarcaMarvin tam={34} />
-                  <span className="ilha-txt"><b>Falar com o Marvin</b><small>Abre a janela dele · segurar a ilha abre já falando</small></span>
-                </button>
-                <button type="button" className="ilha-marvin-ouvir" aria-label="Abrir o Marvin já ouvindo" onClick={() => abrirMarvin(true)}>
-                  <span className="marvin-ondas" aria-hidden><i /><i /><i /><i /></span>
-                  <span>Ouvir agora</span>
-                </button>
-              </div>
-            )}
             {musica.tem && (
               <div className="ilha-item ilha-musica" {...puxar()}>
                 <span className="ilha-txt"><b>{musica.titulo || "Sem título"}</b><small>{[musica.artista, musica.app].filter(Boolean).join(" · ")}</small></span>
@@ -287,7 +266,7 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp }: { visual: Visual; mus
             })}
             {retorno && <p className="ilha-vazia" role="status">{retorno}</p>}
             {!liberada && <button type="button" className="ilha-item ilha-liberar" onClick={() => void motor.pedirMusica()}>Liberar o acesso às notificações</button>}
-            {liberada && !avisos.length && !musica.tem && !marvin && <p className="ilha-vazia">Nada acontecendo agora.</p>}
+            {liberada && !avisos.length && !musica.tem && <p className="ilha-vazia">Nada acontecendo agora.</p>}
           </div>
         )}
       </section>

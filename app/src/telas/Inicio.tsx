@@ -10,14 +10,15 @@ import { Icone } from "../icones";
 import { comportamentoRolagem, usePressaoLonga } from "../ui";
 import { Glifo, IconeApp, PastaCel } from "./IconeApp";
 import { AreaWidgets } from "./Widgets";
-import { HoraGrande } from "./Relogio";
+import { EditorRelogio, HoraGrande, varsDoRelogio } from "./Relogio";
+import type { Visual } from "../visual.ts";
 import { Ilha } from "./Ilha";
 import { COR_DA_CENA, imagemDaCena } from "../paisagens.js";
 import { FaixaAtalhos, MiniPlayer } from "./Sistema";
 
-function useRelogio(): Date {
+function useRelogio(ms = 20_000): Date {
   const [agora, setAgora] = useState(() => new Date());
-  useEffect(() => assinarRelogio(20_000, () => setAgora(new Date())), []);
+  useEffect(() => assinarRelogio(ms, () => setAgora(new Date())), [ms]);
   return agora;
 }
 
@@ -49,7 +50,7 @@ interface Props {
   banco: Banco; porPacote: Map<string, AppInfo>;
   aoAbrirApp: (pacote: string) => void; aoMenuApp: (pacote: string, origem: "tela" | "dock") => void; aoAbrirPasta: (id: string) => void;
   aoGaveta: (busca: boolean) => void; aoGesto?: (a: AcaoGesto) => void; aoEstudio: () => void; aoMenuVazio: (p: { x: number; y: number }) => void; papel: string | null;
-  aoMudarWidgets?: (ws: Banco["widgets"]) => void; aoMenuFavorito?: (pacote: string) => void; aoMenuCategoria?: (pacote: string) => void; aoAdicionarFavorito?: () => void; aoAdicionarNaCategoria?: (id: string) => void; aoOrganizar?: () => void; aoNovaCategoria?: () => void; abaInicial?: string; semDicas?: boolean;
+  aoMudarWidgets?: (ws: Banco["widgets"]) => void; aoMudarVisual?: (v: Visual) => void; aoMenuFavorito?: (pacote: string) => void; aoMenuCategoria?: (pacote: string) => void; aoAdicionarFavorito?: () => void; aoAdicionarNaCategoria?: (id: string) => void; aoOrganizar?: () => void; aoNovaCategoria?: () => void; abaInicial?: string; semDicas?: boolean;
 }
 
 /** Trilho + página: a tela inicial só com widgets e favoritos; cada categoria é uma página. */
@@ -187,10 +188,10 @@ function CorpoCategorias(props: Props) {
   };
   return (
     <div className="cat-area" data-trilho={banco.trilho}
-      onTouchStart={(e) => { const c = e.touches[0]!; arrasto.current = (e.target as Element).closest?.(".widgets-area, .widget-acoes, .lado") ? null : { x: c.clientX, y: c.clientY }; }}
+      onTouchStart={(e) => { const c = e.touches[0]!; arrasto.current = (e.target as Element).closest?.(".widgets-area, .widget-acoes, .widget-mover-caixa, .relogio-editor-fundo, .lado") ? null : { x: c.clientX, y: c.clientY }; }}
       onTouchEnd={(e) => { const s = arrasto.current; arrasto.current = null; if (!s) return; const c = e.changedTouches[0]!; const dx = c.clientX - s.x, dy = c.clientY - s.y; if (Math.abs(dx) > 70 && Math.abs(dy) < 55) trocar(dx < 0 ? 1 : -1); }}>
       <div className="cat-corpo" {...eventosVazio}>
-        {banco.relogio && <HoraGrande visual={banco.visual} />}
+        {banco.relogio && <HoraGrande visual={banco.visual} aoMudarVisual={banco.bloqueado ? undefined : props.aoMudarVisual} />}
         <div className="cat-rolagem" {...eventosVazio}>
           <div className="cat-baixo" {...eventosVazio}>
             {ativa ? (
@@ -201,7 +202,7 @@ function CorpoCategorias(props: Props) {
             <div className="cat-grade cat-abre" key={`grade-${aba}`} {...eventosVazio}>
           {lista.map((a) => <IconeApp key={a.pacote} app={a} rotulo={t.rotulos} className="app-cel" aoAbrir={() => aoAbrirApp(a.pacote)} aoLonga={() => (ativa ? (aoMenuCategoria ?? nada) : (aoMenuFavorito ?? nada))(a.pacote)} />)}
           {pode && !ehDinamica(ativa ?? undefined) && <button type="button" className="app-cel" onClick={() => (ativa ? (aoAdicionarNaCategoria ?? nada)(ativa.id) : (aoAdicionarFavorito ?? nada)())} aria-label={ativa ? `Adicionar apps a ${ativa.nome}` : "Adicionar favoritos"}>
-            <span className="glifo glifo-adiciona" aria-hidden><Icone nome="mais" tam={26} /></span>{t.rotulos && <span className="app-rotulo">Adiciona</span>}
+            <span className="glifo glifo-adiciona" aria-hidden><Icone nome="mais" tam={26} /></span>{t.rotulos && <span className="app-rotulo">Adicionar</span>}
           </button>}
         </div>
             {!ativa && !lista.length && !pode && <p className="cat-vazio">Nenhum favorito ainda.</p>}
@@ -241,13 +242,20 @@ function CorpoCategorias(props: Props) {
 /** Minimalista: hora e data grandes, widgets e os favoritos como texto. */
 function CorpoMinimalista(props: Props) {
   const { banco, porPacote, aoAbrirApp, aoMenuFavorito, aoGaveta, aoMenuVazio } = props;
-  const agora = useRelogio();
+  const visual = banco.visual;
+  const agora = useRelogio(visual.relogioSeg ? 1000 : 20_000);
   const vazio = usePressaoLonga(aoMenuVazio, banco.orbe.ligado ? banco.orbe.espera : 480);
+  const [editandoRelogio, setEditandoRelogio] = useState(false);
+  const segurarRelogio = usePressaoLonga(() => { if (props.aoMudarVisual && !banco.bloqueado) setEditandoRelogio(true); });
   const favoritos = banco.favoritos.map((p) => porPacote.get(p)).filter((a): a is AppInfo => !!a && !banco.ocultos.includes(a.pacote));
+  const horaMini = agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", ...(visual.relogioSeg ? { second: "2-digit" as const } : {}), hourCycle: visual.relogio24 ? "h23" : "h12" });
   return (
     <div className="mini-corpo" onPointerDown={(e) => { if (e.target === e.currentTarget) vazio.onPointerDown(e); }} onPointerMove={vazio.onPointerMove} onPointerUp={vazio.onPointerUp} onPointerLeave={vazio.onPointerLeave} onPointerCancel={vazio.onPointerCancel}>
-      <div className="mini-hora num">{agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</div>
-      <div className="mini-data">{agora.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</div>
+      <div className="mini-hora num" data-editando={editandoRelogio} style={varsDoRelogio(visual)} role="button" tabIndex={0} aria-label="Relógio. Segure para editar o relógio"
+        onPointerDown={segurarRelogio.onPointerDown} onPointerMove={segurarRelogio.onPointerMove} onPointerUp={segurarRelogio.onPointerUp} onPointerLeave={segurarRelogio.onPointerLeave} onPointerCancel={segurarRelogio.onPointerCancel} onContextMenu={segurarRelogio.onContextMenu}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (props.aoMudarVisual && !banco.bloqueado) setEditandoRelogio(true); } }}>{horaMini}</div>
+      {visual.relogioData && <div className="mini-data">{agora.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</div>}
+      {editandoRelogio && props.aoMudarVisual && <EditorRelogio visual={visual} aoMudar={props.aoMudarVisual} aoFechar={() => setEditandoRelogio(false)} />}
       <AreaWidgets widgets={banco.widgets} bloqueado={banco.bloqueado} aoMudar={props.aoMudarWidgets ?? (() => undefined)} />
       <MiniPlayer ligado={banco.musica} aoAbrirApp={aoAbrirApp} opc={banco.musicaOpc} />
       <ul className="mini-lista">
@@ -324,7 +332,7 @@ export function Inicio(props: Props) {
   const escurecimento = escurecimentoDoPapel(luminanciaPapel, t.escuro, banco.acessibilidade.escurecerPapelClaro, banco.acessibilidade.contraste === "alto");
 
   return (
-    <div className="inicio" data-ilha={v.ilha} style={v.cena ? ({ "--color-neon": COR_DA_CENA[v.cena] } as React.CSSProperties) : undefined} onTouchStart={(e) => { const c = e.touches[0]!; const r = (e.target as Element).closest?.(".cat-rolagem, .cat-corpo"); toque.current = r && r.scrollHeight > r.clientHeight + 4 ? null : { x: c.clientX, y: c.clientY }; }}
+    <div className="inicio" data-ilha={v.ilha} style={v.cena ? ({ "--color-neon": COR_DA_CENA[v.cena] } as React.CSSProperties) : undefined} onTouchStart={(e) => { const c = e.touches[0]!; const r = (e.target as Element).closest?.(".cat-rolagem, .cat-corpo"); toque.current = (e.target as Element).closest?.(".relogio-editor-fundo, .widget-mover-caixa, .widget-acoes") || (r && r.scrollHeight > r.clientHeight + 4) ? null : { x: c.clientX, y: c.clientY }; }}
       onTouchEnd={(e) => { const i = toque.current; toque.current = null; if (!i) return; const c = e.changedTouches[0]!; const dx = c.clientX - i.x, dy = c.clientY - i.y; if (dy < -70 && Math.abs(dx) < 60 && banco.gesto !== "nada") { marcarDicaVista("cima"); aoGaveta(banco.gesto === "pesquisa"); }
         else if (dy > 90 && Math.abs(dx) < 60) aoGesto?.(banco.gestos.baixo);
         else if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && !(e.target as Element).closest?.("button,a,input,textarea,.widget,[role=button],.cat-corpo")) {
@@ -335,7 +343,7 @@ export function Inicio(props: Props) {
       {!v.cena && t.fundo === "foto" && papel && <><div className="papel" aria-hidden style={{ backgroundImage: `url(${papel})`, filter: `blur(${t.desfoque}px) saturate(${t.saturacao}%)` }} /><div className="papel-escuro" aria-hidden data-papel-claro={luminanciaPapel !== null && luminanciaPapel > 0.35} style={{ opacity: escurecimento }} /><div className="papel-tom" aria-hidden style={tomDoPapel(t)} /></>}
       {v.ilha && <Ilha visual={v} musicaLigada={banco.musica} aoAbrirApp={aoAbrirApp} />}
       {banco.modo !== "categorias" && <header className="inicio-topo" data-ilha={v.ilha}>
-        {banco.relogio && banco.modo !== "minimalista" ? <HoraGrande visual={v} /> : <div />}
+        {banco.relogio && banco.modo !== "minimalista" ? <HoraGrande visual={v} aoMudarVisual={banco.bloqueado ? undefined : props.aoMudarVisual} /> : <div />}
         <button type="button" onClick={aoEstudio} aria-label="Abrir o Estúdio" className="botao-vidro inicio-estudio"><Icone nome="estudio" /></button>
       </header>}
       {banco.modo === "grade" && <FaixaAtalhos banco={banco} widgets={banco.widgets} />}

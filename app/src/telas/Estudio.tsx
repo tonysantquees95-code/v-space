@@ -50,20 +50,86 @@ import { usosDosApps } from "../busca.ts";
 
 /** Atalhos de entrada (menus e botões abrem o editor já na parte certa). */
 export type AbaEstudio = "visual" | "temas" | "widgets" | "papel" | "icones" | "inicio" | "categorias" | `${string}/${string}`;
-type Secao = "visual" | "inicio" | "categorias" | "apps" | "widgets" | "config";
-interface Parte { id: string; nome: string; icone: NomeIcone }
-interface DefSecao { id: Secao; nome: string; icone: NomeIcone; partes: Parte[] }
+type Secao = "visual" | "inicio" | "apps" | "widgets" | "config";
+interface Parte { id: string; nome: string; icone: NomeIcone; descricao: string; paineis: string[] }
+interface DefSecao { id: Secao; nome: string; icone: NomeIcone; descricao: string; partes: Parte[] }
 
+/* Organização por assunto (2026-12-21): 5 seções e 27 partes, no lugar das 6 seções e 38 partes
+   espalhadas de antes. Cada parte junta os painéis internos do mesmo assunto (ex.: tudo do papel
+   de parede), com subtítulo para cada um. Os destinos antigos continuam valendo como apelidos
+   (APELIDOS), então busca, Orbit e menus que apontam para o lugar antigo caem na parte nova. */
 const NOMES_MENU: Record<(typeof ITENS_MENU)[number], string> = { papel: "Editar papel de parede", widgets: "Adicionar widget", apps: "Adicionar aplicativos", atalhos: "Adicionar atalhos", pasta: "Criar pasta", grade: "Editar tela inicial", icones: "Personalizar ícones", temas: "Visual", estudio: "Configurações do V-Space", bloquear: "Bloquear layout" };
 const SECOES: DefSecao[] = [
-  { id: "visual", nome: "Visual", icone: "brilho", partes: [{ id: "fundo", nome: "Fundo", icone: "papel" }, { id: "papel", nome: "Papel de parede", icone: "papel" }, { id: "papel-luz", nome: "Luz do dia", icone: "tema" }, { id: "papel-favoritos", nome: "Favoritos do papel", icone: "ok" }, { id: "papel-fontes", nome: "Fontes do papel", icone: "papel" }, { id: "papel-geral", nome: "Papel diário", icone: "ajustes" }, { id: "papel-editor", nome: "Editor do papel", icone: "ajustes" }, { id: "relogio", nome: "Relógio", icone: "relogio" }, { id: "ilha", nome: "Ilha", icone: "celular" }, { id: "cores", nome: "Cores", icone: "paleta" }, { id: "salvos", nome: "Salvos", icone: "estrela" }, { id: "compartilhar", nome: "Compartilhar", icone: "compartilhar" }] },
-  { id: "inicio", nome: "Início", icone: "tela", partes: [{ id: "grade", nome: "Disposição", icone: "grade" }, { id: "icones", nome: "Ícones", icone: "forma" }, { id: "superficie", nome: "Superfície", icone: "superficie" }, { id: "dock", nome: "Dock", icone: "dock" }, { id: "pastas", nome: "Pastas", icone: "pasta" }, { id: "musica", nome: "Música", icone: "nota" }] },
-  { id: "categorias", nome: "Categorias", icone: "pasta", partes: [{ id: "modo", nome: "Tela inicial", icone: "tela" }, { id: "lista", nome: "Suas categorias", icone: "lista" }] },
-  { id: "apps", nome: "Aplicativos", icone: "gaveta", partes: [{ id: "gaveta", nome: "Disposição", icone: "gaveta" }, { id: "geral", nome: "Geral", icone: "ajustes" }, { id: "icones", nome: "Ícones", icone: "forma" }, { id: "ocultos", nome: "Ocultos", icone: "ocultar" }] },
-  { id: "widgets", nome: "Widgets", icone: "widgets", partes: [{ id: "adicionar", nome: "Adicionar", icone: "mais" }, { id: "gerenciar", nome: "Gerenciar", icone: "lista" }, { id: "geral", nome: "Geral", icone: "ajustes" }] },
-  { id: "config", nome: "Configurações", icone: "engrenagem", partes: [{ id: "conta", nome: "Conta", icone: "social" }, { id: "geral", nome: "Geral", icone: "ajustes" }, { id: "acessibilidade", nome: "Acessibilidade", icone: "olho" }, { id: "gestos", nome: "Gestos", icone: "gesto" }, { id: "menu", nome: "Menu", icone: "grade" }, { id: "atalhos", nome: "Atalhos", icone: "nota" }, { id: "privacidade", nome: "Privacidade", icone: "olho" }, { id: "backup", nome: "Backup", icone: "backup" }, { id: "seguro", nome: "Espaço seguro", icone: "cofre" }, { id: "padrao", nome: "Launcher", icone: "casa" }, { id: "sobre", nome: "Sobre", icone: "info" }] },
+  { id: "visual", nome: "Visual", icone: "brilho", descricao: "A cara da tela inicial", partes: [
+    { id: "fundo-papel", nome: "Fundo e papel", icone: "papel", descricao: "Cenas prontas, sua foto, papéis da Vetorial e favoritos — tudo do fundo num lugar só.", paineis: ["visual/fundo", "visual/papel", "visual/papel-fontes", "visual/papel-favoritos"] },
+    { id: "ajustar-papel", nome: "Ajustar o papel", icone: "ajustes", descricao: "Desfoque, luz do dia e troca automática da foto de fundo.", paineis: ["visual/papel-editor", "visual/papel-luz", "visual/papel-geral"] },
+    { id: "relogio", nome: "Relógio", icone: "relogio", descricao: "Modelo, fonte, cores, tamanho e detalhes da hora no alto.", paineis: ["visual/relogio"] },
+    { id: "ilha", nome: "Ilha", icone: "celular", descricao: "A ilha do alto: música, entregas, mensagens e a carinha dela.", paineis: ["visual/ilha"] },
+    { id: "cores", nome: "Cores", icone: "paleta", descricao: "Cor principal, cor de apoio e a força das cores dos ícones.", paineis: ["visual/cores"] },
+    { id: "temas", nome: "Meus temas", icone: "estrela", descricao: "Guarde o visual de agora, volte a ele depois ou compartilhe por código.", paineis: ["visual/salvos", "visual/compartilhar"] },
+  ] },
+  { id: "inicio", nome: "Início", icone: "tela", descricao: "Como a tela inicial se organiza", partes: [
+    { id: "modo", nome: "Modo da tela", icone: "tela", descricao: "Categorias, grade, blocos ou minimalista — e os seus favoritos.", paineis: ["categorias/modo"] },
+    { id: "categorias", nome: "Categorias", icone: "pasta", descricao: "Suas pastas de apps no trilho, na ordem que você quiser.", paineis: ["categorias/lista"] },
+    { id: "disposicao", nome: "Disposição", icone: "grade", descricao: "Quantas colunas e linhas cabem na tela inicial.", paineis: ["inicio/grade"] },
+    { id: "icones", nome: "Ícones", icone: "forma", descricao: "Forma, pacote, tamanho e nomes dos ícones.", paineis: ["inicio/icones"] },
+    { id: "superficie", nome: "Superfície e dock", icone: "superficie", descricao: "Vidro, cantos, botões, dock e pastas.", paineis: ["inicio/superficie", "inicio/dock", "inicio/pastas"] },
+    { id: "musica", nome: "Música e atalhos", icone: "nota", descricao: "O player do que está tocando e a faixa de bateria, Wi-Fi e volume.", paineis: ["inicio/musica", "config/atalhos"] },
+  ] },
+  { id: "apps", nome: "Aplicativos", icone: "gaveta", descricao: "A gaveta e os apps um a um", partes: [
+    { id: "gaveta", nome: "Gaveta", icone: "gaveta", descricao: "Como a lista de todos os apps aparece e em que ordem.", paineis: ["apps/gaveta"] },
+    { id: "icone-cada", nome: "Ícone de cada app", icone: "forma", descricao: "Troque o ícone de um app por uma imagem da galeria.", paineis: ["apps/icones"] },
+    { id: "selos", nome: "Selos e novidades", icone: "sino", descricao: "Número de notificações e ponto nos apps recém-instalados.", paineis: ["apps/geral"] },
+    { id: "ocultos", nome: "Ocultos", icone: "ocultar", descricao: "Apps escondidos da gaveta — e como trazer de volta.", paineis: ["apps/ocultos"] },
+  ] },
+  { id: "widgets", nome: "Widgets", icone: "widgets", descricao: "Os cartões da tela inicial", partes: [
+    { id: "adicionar", nome: "Adicionar", icone: "mais", descricao: "Widgets do V-Space e dos seus apps, com prévia e tamanho.", paineis: ["widgets/adicionar"] },
+    { id: "na-tela", nome: "Na tela", icone: "lista", descricao: "O que já está na tela inicial: religar ou remover.", paineis: ["widgets/gerenciar"] },
+    { id: "preferencias", nome: "Preferências", icone: "ajustes", descricao: "Temperatura, primeiro dia da semana e fundo dos widgets de outros apps.", paineis: ["widgets/geral"] },
+  ] },
+  { id: "config", nome: "Configurações", icone: "engrenagem", descricao: "Conta, gestos, segurança e o aparelho", partes: [
+    { id: "visao", nome: "Visão geral", icone: "grade", descricao: "O mapa das configurações, agrupado por assunto.", paineis: ["config/visao"] },
+    { id: "conta", nome: "Conta", icone: "social", descricao: "Seu Vetorial ID, o mesmo de toda a suíte.", paineis: ["config/conta"] },
+    { id: "uso", nome: "Uso diário", icone: "ajustes", descricao: "Padrão recomendado, barra de categorias e vibração.", paineis: ["config/geral"] },
+    { id: "gestos", nome: "Gestos e menu", icone: "gesto", descricao: "Orbit de atalhos, deslizar, toque duplo e o menu de segurar.", paineis: ["config/gestos", "config/menu"] },
+    { id: "acessibilidade", nome: "Acessibilidade", icone: "olho", descricao: "Fonte maior, menos movimento e mais contraste.", paineis: ["config/acessibilidade"] },
+    { id: "seguranca", nome: "Privacidade e segurança", icone: "escudo", descricao: "Seus dados, as permissões e o Espaço seguro.", paineis: ["config/privacidade", "config/seguro"] },
+    { id: "backup", nome: "Backup", icone: "backup", descricao: "Salvar e restaurar seu layout — ou refazer a tela do zero.", paineis: ["config/backup"] },
+    { id: "padrao", nome: "Launcher padrão", icone: "casa", descricao: "Deixar o V-Space como tela inicial, ou voltar ao anterior.", paineis: ["config/padrao"] },
+    { id: "sobre", nome: "Sobre e ajuda", icone: "info", descricao: "Versão, atualização, apresentação, termos e feedback.", paineis: ["config/sobre"] },
+  ] },
 ];
-const ENTRADA: Record<string, [Secao, string]> = { visual: ["visual", "fundo"], temas: ["visual", "fundo"], widgets: ["widgets", "adicionar"], papel: ["visual", "papel"], icones: ["inicio", "icones"], inicio: ["inicio", "grade"], categorias: ["categorias", "lista"] };
+/** Subtítulo de cada painel dentro de uma parte com mais de um assunto. */
+const ROTULOS_PAINEL: Record<string, string> = {
+  "visual/fundo": "Cenas prontas", "visual/papel": "Sua foto e papéis da Vetorial", "visual/papel-fontes": "Fora do V-Space",
+  "visual/papel-favoritos": "Favoritos do papel", "visual/papel-editor": "Ajustes da foto", "visual/papel-luz": "Luz do dia",
+  "visual/papel-geral": "Troca automática", "visual/salvos": "Temas guardados", "visual/compartilhar": "Compartilhar e importar",
+  "inicio/superficie": "Material, cantos e botões", "inicio/dock": "Dock", "inicio/pastas": "Pastas",
+  "inicio/musica": "Player de música", "config/atalhos": "Faixa de atalhos e permissão",
+  "config/gestos": "Orbit e gestos", "config/menu": "Menu de segurar", "config/privacidade": "Privacidade", "config/seguro": "Espaço seguro",
+};
+/** Destinos de antes da reorganização → parte nova. Busca, Orbit e menus antigos caem no lugar certo. */
+const APELIDOS: Record<string, [Secao, string]> = {
+  "visual/fundo": ["visual", "fundo-papel"], "visual/papel": ["visual", "fundo-papel"], "visual/papel-fontes": ["visual", "fundo-papel"],
+  "visual/papel-favoritos": ["visual", "fundo-papel"], "visual/papel-luz": ["visual", "ajustar-papel"], "visual/papel-geral": ["visual", "ajustar-papel"],
+  "visual/papel-editor": ["visual", "ajustar-papel"], "visual/relogio": ["visual", "relogio"], "visual/ilha": ["visual", "ilha"],
+  "visual/cores": ["visual", "cores"], "visual/salvos": ["visual", "temas"], "visual/compartilhar": ["visual", "temas"],
+  "categorias/modo": ["inicio", "modo"], "categorias/lista": ["inicio", "categorias"], "inicio/grade": ["inicio", "disposicao"],
+  "inicio/icones": ["inicio", "icones"], "inicio/superficie": ["inicio", "superficie"], "inicio/dock": ["inicio", "superficie"],
+  "inicio/pastas": ["inicio", "superficie"], "inicio/musica": ["inicio", "musica"], "config/atalhos": ["inicio", "musica"],
+  "apps/gaveta": ["apps", "gaveta"], "apps/geral": ["apps", "selos"], "apps/icones": ["apps", "icone-cada"], "apps/ocultos": ["apps", "ocultos"],
+  "widgets/adicionar": ["widgets", "adicionar"], "widgets/gerenciar": ["widgets", "na-tela"], "widgets/geral": ["widgets", "preferencias"],
+  "config/visao": ["config", "visao"], "config/conta": ["config", "conta"], "config/geral": ["config", "uso"], "config/gestos": ["config", "gestos"],
+  "config/menu": ["config", "gestos"], "config/acessibilidade": ["config", "acessibilidade"], "config/privacidade": ["config", "seguranca"],
+  "config/seguro": ["config", "seguranca"], "config/backup": ["config", "backup"], "config/padrao": ["config", "padrao"], "config/sobre": ["config", "sobre"],
+};
+const ENTRADA: Record<string, [Secao, string]> = { visual: ["visual", "fundo-papel"], temas: ["visual", "temas"], widgets: ["widgets", "adicionar"], papel: ["visual", "fundo-papel"], icones: ["inicio", "icones"], inicio: ["inicio", "disposicao"], categorias: ["inicio", "categorias"] };
+function resolverDestino(destino: string): [Secao, string] | null {
+  if (APELIDOS[destino]) return APELIDOS[destino];
+  const [s, p] = destino.split("/");
+  const sec = SECOES.find((x) => x.id === s);
+  return sec && sec.partes.some((x) => x.id === p) ? [sec.id, p!] : null;
+}
 
 const CORES = ["#22d3ee", "#38bdf8", "#8ab4ff", "#a78bfa", "#e879f9", "#f472b6", "#fb7185", "#fb923c", "#fbbf24", "#a3e635", "#34d399", "#2dd4bf", "#ffffff"];
 const FUNDOS_ESCUROS = ["#000000", "#05070d", "#0b1020", "#12081a", "#14080a", "#04100b", "#101010", "#1a1033"];
@@ -129,7 +195,7 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
     setSalvos(l); setNomeSalvo(""); aviso("Tema guardado.");
   };
   const [editCat, setEditCat] = useState<Categoria | "nova" | null>(null);
-  const [entrada] = useState<[Secao, string]>(() => { const e = ENTRADA[abaInicial]; if (e) return e; const [s, p] = abaInicial.split("/"); const sec = SECOES.find((x) => x.id === s); return sec && sec.partes.some((x) => x.id === p) ? [sec.id, p!] : ["visual", "fundo"]; });
+  const [entrada] = useState<[Secao, string]>(() => ENTRADA[abaInicial] ?? resolverDestino(abaInicial) ?? ["visual", "fundo-papel"]);
   const [secao, setSecao] = useState<Secao>(entrada[0]);
   const [parte, setParte] = useState<string>(entrada[1]);
   const [padrao, setPadrao] = useState<boolean | null>(null);
@@ -138,6 +204,8 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
   const [cidade, setCidade] = useState("");
   const [buscaW, setBuscaW] = useState("");
   const [buscaEstudio, setBuscaEstudio] = useState("");
+  const painelRef = useRef<HTMLElement>(null);
+  useEffect(() => { painelRef.current?.scrollTo({ top: 0 }); document.querySelectorAll('.editor-item[aria-selected="true"]').forEach((e) => e.scrollIntoView({ block: "nearest" })); }, [secao, parte]);
   const [antesPadrao, setAntesPadrao] = useState<Banco | null>(null);
   const [appW, setAppW] = useState("");
   const [externos, setExternos] = useStateP<ExternoInfo[] | null>(null);
@@ -156,7 +224,7 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
   const [lugares, setLugares] = useState<Lugar[] | null>(null);
   const [procurando, setProcurando] = useState(false);
   const [musicaOk, setMusicaOk] = useState<boolean | null>(null);
-  useEffect(() => { if (secao === "config" && parte === "atalhos") { const ler = () => { void motor.musicaPermitida().then(setMusicaOk); }; ler(); document.addEventListener("visibilitychange", ler); return () => document.removeEventListener("visibilitychange", ler); } }, [secao, parte]);
+  useEffect(() => { if (secao === "inicio" && parte === "musica") { const ler = () => { void motor.musicaPermitida().then(setMusicaOk); }; ler(); document.addEventListener("visibilitychange", ler); return () => document.removeEventListener("visibilitychange", ler); } }, [secao, parte]);
   useEffect(() => { void motor.ehPadrao().then(setPadrao).catch(() => setPadrao(null)); }, []);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
@@ -174,14 +242,14 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
   const ocultos = ordenar(apps.filter((a) => banco.ocultos.includes(a.pacote)));
   const cheio = banco.widgets.length >= MAX_WIDGETS;
   const ir = (s: Secao) => { setSecao(s); setParte(SECOES.find((x) => x.id === s)!.partes[0]!.id); setErro(""); };
-  const nomeDaParte = def.partes.find((p) => p.id === parte)?.nome ?? "";
+  const parteDef = def.partes.find((p) => p.id === parte) ?? def.partes[0]!;
+  const nomeDaParte = parteDef.nome;
   const irParaDestino = (destino: string) => {
     setBuscaEstudio("");
     setErro("");
     if (destino === "@organizar") { aoOrganizar(); return; }
-    const [s, p] = destino.split("/");
-    const sec = SECOES.find((x) => x.id === s);
-    if (sec && sec.partes.some((x) => x.id === p)) { setSecao(sec.id); setParte(p!); }
+    const alvo = resolverDestino(destino);
+    if (alvo) { setSecao(alvo[0]); setParte(alvo[1]); }
   };
   const resultadosBusca = useMemo(() => {
     const q = buscaEstudio.trim();
@@ -191,8 +259,9 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
     const vistos = new Set<string>();
     const saida: { titulo: string; onde: string; destino: string }[] = [];
     for (const a of buscarAjustes(q)) {
-      if (vistos.has(a.destino)) continue;
-      vistos.add(a.destino);
+      const chave = resolverDestino(a.destino)?.join("/") ?? a.destino;
+      if (vistos.has(chave)) continue;
+      vistos.add(chave);
       saida.push({ titulo: a.titulo, onde: a.onde, destino: a.destino });
     }
     for (const s of SECOES) for (const p of s.partes) {
@@ -256,8 +325,7 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
     } catch { setErro("Não consegui ler o arquivo."); }
   };
 
-  const painel = (() => {
-    const id = `${secao}/${parte}`;
+  const painelDe = (id: string) => {
     switch (id) {
       case "visual/salvos": return (
         <div className="space-y-4">
@@ -343,7 +411,6 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
             <Linha titulo="Colunas"><Passo rotulo="colunas" valor={banco.layout.colunas} min={COLUNAS.min} max={COLUNAS.max} aoMudar={(v) => aoMudar((b) => mudarGrade(b, v, b.layout.linhas))} /></Linha>
             <Linha titulo="Linhas"><Passo rotulo="linhas" valor={banco.layout.linhas} min={LINHAS.min} max={LINHAS.max} aoMudar={(v) => aoMudar((b) => mudarGrade(b, b.layout.colunas, v))} /></Linha>
           </Cartao>
-          <Cartao><Linha titulo="Relógio" texto="Hora e data no alto da tela inicial."><Interruptor rotulo="Relógio" ligado={banco.relogio} aoMudar={(v) => aoMudar((b) => ({ ...b, relogio: v }))} /></Linha></Cartao>
         </div>
       );
       case "inicio/icones": return (
@@ -451,8 +518,6 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
       );
       case "visual/papel-fontes": return (
         <div className="space-y-4">
-          <Cartao titulo="Carregar fotos"><p className="mb-3 text-sm text-suave">Escolha uma imagem da galeria do aparelho.</p><Botao onClick={() => void daGaleria()}><Icone nome="papel" tam={18} />Escolher da galeria</Botao></Cartao>
-          <Cartao titulo="Papéis da Vetorial"><p className="mb-3 text-sm text-suave">Degradês prontos, na aba Escolha.</p><Botao onClick={() => setParte("papel")}>Ver papéis prontos</Botao></Cartao>
           <Cartao titulo="Aplicar no Android"><p className="mb-3 text-sm text-suave">Usa o papel atual também fora do V-Space.</p>
             <div className="flex flex-wrap gap-2"><Botao onClick={() => void aplicarAndroid("inicio")}>Tela inicial</Botao><Botao onClick={() => void aplicarAndroid("bloqueio")}>Tela de bloqueio</Botao><Botao onClick={() => void aplicarAndroid("ambas")}>Ambas</Botao></div>
           </Cartao>
@@ -485,7 +550,7 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
           </label>
           <div className="mt-4"><Linha titulo="Escurecer papel claro" texto="Se a foto for clara, o V-Space escurece um pouco por cima para o texto continuar legível."><Interruptor rotulo="Escurecer papel claro automaticamente" ligado={banco.acessibilidade.escurecerPapelClaro} aoMudar={(v) => aoMudar((b) => ({ ...b, acessibilidade: { ...b.acessibilidade, escurecerPapelClaro: v } }))} /></Linha></div>
         </Cartao>
-      ) : <p className="text-sm text-suave">Escolha um papel de parede primeiro (parte “Papel de parede”) para ajustar o desfoque e o escurecimento.</p>;
+      ) : <p className="text-sm text-suave">Escolha um papel de parede primeiro (em “Fundo e papel”, aqui do lado) para ajustar o desfoque e o escurecimento.</p>;
       case "widgets/adicionar": return (
         <div className="galeria-grade">
           <div className="galeria-aviso">
@@ -689,8 +754,7 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
           </Cartao>
           <Cartao><Linha titulo="Escurecer papel claro" texto="Foto clara ganha um escurecimento automático para o texto continuar legível."><Interruptor rotulo="Escurecer papel claro automaticamente" ligado={banco.acessibilidade.escurecerPapelClaro} aoMudar={(v) => aoMudar((b) => ({ ...b, acessibilidade: { ...b.acessibilidade, escurecerPapelClaro: v } }))} /></Linha></Cartao>
           <Cartao titulo="Leitor de tela e dicas">
-            <p className="mb-3 text-sm text-suave">Os botões e categorias têm nomes para o TalkBack. As dicas de gestos da tela inicial podem voltar:</p>
-            <Botao onClick={() => { limparDicas(); aviso("As dicas vão aparecer de novo na tela inicial."); }}>Mostrar as dicas de novo</Botao>
+            <p className="text-sm text-suave">Os botões e categorias têm nomes para o TalkBack. Para ver de novo as dicas de gestos da tela inicial, vá em Gestos e menu, aqui nas Configurações.</p>
           </Cartao>
         </div>
       );
@@ -716,16 +780,15 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
               ))}
             </div>
             <p className="mb-2 mt-4 text-sm text-suave">Nome embaixo do ícone</p>
+            <Seletor<TrilhoRotulos> rotulo="Nome embaixo do ícone do trilho" valor={banco.trilhoRotulos} opcoes={[{ id: "sempre", nome: "Sempre" }, { id: "ativa", nome: "Só na ativa" }, { id: "nunca", nome: "Nunca" }]} aoMudar={(v) => aoMudar((b) => ({ ...b, trilhoRotulos: v }))} />
           </Cartao>
           <Cartao><Linha titulo="Vibrar ao segurar" texto="Uma vibração curta quando o aperto longo abre um menu."><Interruptor rotulo="Vibrar ao segurar" ligado={banco.vibrar} aoMudar={(v) => aoMudar((b) => ({ ...b, vibrar: v }))} /></Linha></Cartao>
-          <Cartao><Linha titulo="Relógio" texto="Hora e data no alto da tela inicial."><Interruptor rotulo="Relógio da tela inicial" ligado={banco.relogio} aoMudar={(v) => aoMudar((b) => ({ ...b, relogio: v }))} /></Linha></Cartao>
-          <Cartao><Linha titulo="Selos de notificação" texto="Número de notificações nos ícones."><Interruptor rotulo="Selos nos ícones" ligado={t.selos} aoMudar={(v) => aoMudar((b) => ajustarTema(b, { selos: v }))} /></Linha></Cartao>
         </div>
       );
       case "config/menu": return (
         <Cartao titulo="Menu de segurar na tela inicial">
           <p className="mb-3 text-sm text-suave">Escolha o que aparece quando você segura um espaço vazio da tela inicial.</p>
-          {ITENS_MENU.map((id) => <Linha key={id} titulo={NOMES_MENU[id]}><Interruptor rotulo={NOMES_MENU[id]} ligado={!banco.menuOculto.includes(id)} aoMudar={(v) => aoMudar((b) => ({ ...b, menuOculto: v ? b.menuOculto.filter((x) => x !== id) : [...b.menuOculto, id] }))} /></Linha>)}
+          {ITENS_MENU.map((id) => <Linha key={id} titulo={NOMES_MENU[id]}><Interruptor rotulo={`Mostrar no menu: ${NOMES_MENU[id]}`} ligado={!banco.menuOculto.includes(id)} aoMudar={(v) => aoMudar((b) => ({ ...b, menuOculto: v ? b.menuOculto.filter((x) => x !== id) : [...b.menuOculto, id] }))} /></Linha>)}
         </Cartao>
       );
       case "config/privacidade": return (
@@ -761,8 +824,8 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
           <Cartao titulo="Faixa de atalhos">
             <Linha titulo="Mostrar na tela inicial" texto="Bateria, Wi-Fi, rede móvel, temperatura (do widget de clima) e volume. Cada um abre a tela certa do aparelho."><Interruptor rotulo="Mostrar a faixa de atalhos" ligado={banco.faixa} aoMudar={(v) => aoMudar((b) => ({ ...b, faixa: v }))} /></Linha>
           </Cartao>
-          <Cartao titulo="Música tocando">
-            <Linha titulo="Mostrar o player" texto="Quando algo toca (Deezer, YouTube Music, Spotify…), aparece entre os widgets e os favoritos, com voltar, pausar e avançar."><Interruptor rotulo="Mostrar o player de música" ligado={banco.musica} aoMudar={(v) => aoMudar((b) => ({ ...b, musica: v }))} /></Linha>
+          <Cartao titulo="Permissão da música e dos selos">
+            <p className="text-sm text-suave">O player (acima) e o número de notificações nos ícones usam o acesso às notificações do Android.</p>
             {musicaOk === false && (
               <div className="mt-3 space-y-2">
                 <Aviso>Para saber o que está tocando, o Android pede que você libere o V-Space em “Acesso às notificações”. O V-Space usa isso no player, no número dos ícones e na ilha, onde mostra o título e o texto das notificações; nada é guardado nem sai do aparelho.</Aviso>
@@ -803,9 +866,44 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
           {feedback && <FeedbackDoApp aoFechar={() => setFeedback(false)} />}
         </div>
       );
+      case "config/visao": {
+        const grupos: { titulo: string; itens: [string, string, NomeIcone][] }[] = [
+          { titulo: "Conta e aparelho", itens: [["Conta", "config/conta", "social"], ["Launcher padrão", "config/padrao", "casa"], ["Sobre e ajuda", "config/sobre", "info"]] },
+          { titulo: "Uso diário", itens: [["Uso diário", "config/geral", "ajustes"], ["Gestos e menu", "config/gestos", "gesto"], ["Acessibilidade", "config/acessibilidade", "olho"]] },
+          { titulo: "Proteção e cópia", itens: [["Privacidade e segurança", "config/seguro", "escudo"], ["Backup", "config/backup", "backup"]] },
+          { titulo: "Aparência e tela", itens: [["Visual", "visual/fundo", "brilho"], ["Início", "categorias/modo", "tela"], ["Aplicativos", "apps/gaveta", "gaveta"], ["Widgets", "widgets/adicionar", "widgets"]] },
+        ];
+        return (
+          <div className="space-y-5">
+            <p className="text-sm text-suave">{email ? <>Conectado como <b className="break-all text-texto">{email}</b>. </> : "Sem conta por enquanto — a tela inicial funciona assim mesmo. "}Toque num assunto para ir direto a ele, ou use a busca no alto.</p>
+            {grupos.map((g) => (
+              <div key={g.titulo}>
+                <h4 className="grupo-titulo">{g.titulo}</h4>
+                <div className="visao-grade">
+                  {g.itens.map(([nome, destino, icone]) => (
+                    <button key={destino} type="button" className="visao-cartao" onClick={() => irParaDestino(destino)}>
+                      <span className="visao-icone"><Icone nome={icone} tam={24} /></span><span>{nome}</span><Icone nome="seta" tam={18} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        );
+      }
       default: return null;
     }
-  })();
+  };
+  const painel = (
+    <div className="space-y-6">
+      {parteDef.paineis.map((id) => (
+        <div key={id} className="space-y-4">
+          {parteDef.paineis.length > 1 && <h4 className="grupo-titulo">{ROTULOS_PAINEL[id] ?? nomeDaParte}</h4>}
+          {painelDe(id)}
+        </div>
+      ))}
+    </div>
+  );
 
   return (
     <div className="editor" role="dialog" aria-modal="true" aria-label="Estúdio">
@@ -827,7 +925,7 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
           {def.partes.map((p) => <button key={p.id} role="tab" type="button" aria-selected={parte === p.id} onClick={() => { setParte(p.id); setErro(""); }} className="editor-item"><span className="editor-icone"><Icone nome={p.icone} tam={26} /></span><span>{p.nome}</span></button>)}
         </div>
       </div>
-      <section className="editor-painel" aria-label={buscaEstudio.trim().length >= 2 ? "Resultados da busca no Estúdio" : `${def.nome}: ${nomeDaParte}`}>
+      <section ref={painelRef} className="editor-painel" aria-label={buscaEstudio.trim().length >= 2 ? "Resultados da busca no Estúdio" : `${def.nome}: ${nomeDaParte}`}>
         <div className="mx-auto w-full max-w-xl">
         {buscaEstudio.trim().length >= 2 ? (
           <>
@@ -841,8 +939,9 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
           </>
         ) : (
           <>
-            <p className="text-sm text-suave">{def.nome}</p>
-            <h3 className="mb-3 text-2xl font-extrabold">{nomeDaParte}</h3>
+            <p className="text-sm font-semibold text-neon">{def.nome} · {def.descricao}</p>
+            <h3 className="mt-1 text-2xl font-extrabold">{nomeDaParte}</h3>
+            <p className="mb-4 mt-1 text-sm text-suave">{parteDef.descricao}</p>
             {erro && <div className="mb-3"><Aviso tom="erro">{erro}</Aviso></div>}
             <div className="space-y-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{painel}</div>
           </>

@@ -1,5 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import type { Visual } from "../visual.ts";
+import { CORES_RELOGIO, FONTES_RELOGIO, RELOGIOS, visualPadrao, type Visual } from "../visual.ts";
+import { Icone } from "../icones";
+import { Interruptor, usePressaoLonga } from "../ui";
 
 export function useAgora(ms = 1000): Date {
   const [agora, setAgora] = useState(() => new Date());
@@ -162,16 +164,117 @@ export function RelogioAmostra({ estilo, v }: { estilo: Estilo; v: Visual }) {
   return <span className="rel-amostra" data-fonte={v.relogioFonte} data-segundos={v.relogioSeg} style={varsDoRelogio(v)} aria-hidden><RelogioCorpo estilo={estilo} d={AMOSTRA} v={v} /></span>;
 }
 
-/** Data e hora grandes no meio da tela, no estilo escolhido. */
-export function HoraGrande({ visual }: { visual: Visual }) {
+/**
+ * Editor do relógio (segurar o relógio na tela inicial): as mesmas opções que o app já
+ * guarda em `visual` (modelo, fonte, cores, tamanho, segundos, 24 h e data), com prévia
+ * viva — cada toque vale na hora, na prévia e no relógio atrás da folha.
+ */
+export function EditorRelogio({ visual, aoMudar, aoFechar }: { visual: Visual; aoMudar: (v: Visual) => void; aoFechar: () => void }) {
+  const d = useAgora(1000);
+  const mudar = (parte: Partial<Visual>) => aoMudar({ ...visual, ...parte });
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") aoFechar(); };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [aoFechar]);
+  const cores = (campo: "relogioCor" | "relogioDestaque", rotulo: string) => (
+    <div className="relogio-editor-cores" role="group" aria-label={rotulo}>
+      {CORES_RELOGIO.map(([cor, nome]) => (
+        <button key={nome} type="button" className="cor-bolinha" data-padrao={!cor} aria-pressed={visual[campo] === cor}
+          aria-label={`${rotulo}: ${nome}`} title={nome} style={cor ? { background: cor } : undefined}
+          onClick={() => mudar({ [campo]: cor })}>{visual[campo] === cor && <Icone nome="ok" tam={18} />}</button>
+      ))}
+    </div>
+  );
+  const opcao = (titulo: string, texto: string, ligado: boolean, aoTrocar: (v: boolean) => void) => (
+    <div className="relogio-editor-opcao">
+      <span><strong>{titulo}</strong><small>{texto}</small></span>
+      <Interruptor rotulo={titulo} ligado={ligado} aoMudar={aoTrocar} />
+    </div>
+  );
+  return (
+    <div className="relogio-editor-fundo" onClick={aoFechar}>
+      <div className="relogio-editor" role="dialog" aria-modal="true" aria-label="Editar o relógio" onClick={(e) => e.stopPropagation()}>
+        <span className="widget-acoes-alca" aria-hidden />
+        <div className="relogio-editor-topo">
+          <span className="relogio-editor-icone" aria-hidden><Icone nome="relogio" tam={22} /></span>
+          <span className="relogio-editor-titulo"><strong>Editar o relógio</strong><small>Cada escolha vale na hora, sem sair daqui.</small></span>
+          <button type="button" className="botao-pronto" onClick={aoFechar}><Icone nome="ok" tam={18} /><span>Pronto</span></button>
+        </div>
+        <div className="relogio-editor-previa" aria-hidden>
+          <div className="hora relogio-editor-hora" data-fonte={visual.relogioFonte} data-estilo={visual.relogio} data-segundos={visual.relogioSeg} style={varsDoRelogio(visual)}>
+            {visual.relogioData && <div className="hora-data">{d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</div>}
+            <RelogioCorpo estilo={visual.relogio} d={d} v={visual} />
+          </div>
+        </div>
+        <section className="relogio-editor-secao">
+          <h3>Modelo</h3>
+          <div className="relogio-modelos" role="group" aria-label="Modelo do relógio">
+            {RELOGIOS.map((modelo) => (
+              <button key={modelo} type="button" className="relogio-modelo" aria-pressed={visual.relogio === modelo} onClick={() => mudar({ relogio: modelo })}>
+                {visual.relogio === modelo && <span className="relogio-modelo-visto" aria-hidden><Icone nome="ok" tam={14} /></span>}
+                <RelogioAmostra estilo={modelo} v={visual} />
+                <span className="relogio-modelo-nome">{modelo}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+        <section className="relogio-editor-secao">
+          <h3>Fonte</h3>
+          <div className="relogio-fontes" role="group" aria-label="Fonte do relógio">
+            {FONTES_RELOGIO.map((fonte) => (
+              <button key={fonte} type="button" className="busca-chip" aria-pressed={visual.relogioFonte === fonte} onClick={() => mudar({ relogioFonte: fonte })}>{fonte}</button>
+            ))}
+          </div>
+        </section>
+        <section className="relogio-editor-secao">
+          <h3>Cor</h3>
+          {cores("relogioCor", "Cor do relógio")}
+        </section>
+        <section className="relogio-editor-secao">
+          <h3>Cor de destaque</h3>
+          {cores("relogioDestaque", "Cor de destaque do relógio")}
+        </section>
+        <section className="relogio-editor-secao">
+          <h3>Tamanho</h3>
+          <label className="relogio-editor-tamanho">
+            <span className="num">{visual.relogioTam}%</span>
+            <input type="range" aria-label="Tamanho do relógio" min={70} max={130} step={5} value={visual.relogioTam} onChange={(e) => mudar({ relogioTam: Number(e.target.value) })} />
+          </label>
+        </section>
+        <section className="relogio-editor-secao">
+          <h3>Opções</h3>
+          <div className="relogio-editor-opcoes">
+            {opcao("Mostrar os segundos", "Os segundos aparecem junto da hora.", visual.relogioSeg, (relogioSeg) => mudar({ relogioSeg }))}
+            {opcao("Formato de 24 horas", "Desligado mostra 12 horas com AM e PM.", visual.relogio24, (relogio24) => mudar({ relogio24 }))}
+            {opcao("Mostrar a data", "O dia da semana e a data acima da hora.", visual.relogioData, (relogioData) => mudar({ relogioData }))}
+          </div>
+        </section>
+        <button type="button" className="relogio-editor-restaurar" onClick={() => { const p = visualPadrao(); mudar({ relogio: p.relogio, relogioFonte: p.relogioFonte, relogioCor: p.relogioCor, relogioDestaque: p.relogioDestaque, relogioSeg: p.relogioSeg, relogio24: p.relogio24, relogioData: p.relogioData, relogioTam: p.relogioTam }); }}>
+          <Icone nome="restaurar" tam={18} /><span>Restaurar o padrão do relógio</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Data e hora grandes no meio da tela, no estilo escolhido. Segurar abre o editor do relógio. */
+export function HoraGrande({ visual, aoMudarVisual }: { visual: Visual; aoMudarVisual?: (v: Visual) => void }) {
   const estilo = visual.relogio;
   const rapido = visual.relogioSeg || ehAnalogico(estilo) || estilo === "Anel";
   const d = useAgora(rapido ? 1000 : 5000);
+  const [editando, setEditando] = useState(false);
+  const longa = usePressaoLonga(() => { if (aoMudarVisual) setEditando(true); });
+  const editavel = !!aoMudarVisual;
   return (
-    <div className="hora" data-fonte={visual.relogioFonte} data-estilo={estilo} data-segundos={visual.relogioSeg} style={varsDoRelogio(visual)}>
-      {visual.relogioData && <div className="hora-data">{d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</div>}
-      <RelogioCorpo estilo={estilo} d={d} v={visual} />
-    </div>
+    <>
+      <div className="hora" data-fonte={visual.relogioFonte} data-estilo={estilo} data-segundos={visual.relogioSeg} data-editavel={editavel} data-editando={editando} style={varsDoRelogio(visual)}
+        {...(editavel ? { role: "button", tabIndex: 0, "aria-label": "Relógio. Segure para editar o relógio", onPointerDown: longa.onPointerDown, onPointerMove: longa.onPointerMove, onPointerUp: longa.onPointerUp, onPointerLeave: longa.onPointerLeave, onPointerCancel: longa.onPointerCancel, onContextMenu: longa.onContextMenu, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setEditando(true); } } } : {})}>
+        {visual.relogioData && <div className="hora-data">{d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</div>}
+        <RelogioCorpo estilo={estilo} d={d} v={visual} />
+      </div>
+      {editando && aoMudarVisual && <EditorRelogio visual={visual} aoMudar={aoMudarVisual} aoFechar={() => setEditando(false)} />}
+    </>
   );
 }
 

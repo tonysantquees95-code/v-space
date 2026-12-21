@@ -25,8 +25,7 @@ const ouvintes = new Set<() => void>();
 const avisar = (msg: string) => { try { window.dispatchEvent(new CustomEvent("demo-aviso", { detail: msg })); } catch { /* sem janela */ } };
 
 let demoContatos = false;
-// Super ilha na demonstração/teste visual: Marvin instalado por padrão; "demo.marvin"="0" mostra a ilha normal,
-// "demo.musica"="0"/"demo.avisos"="0" deixam a ilha parada (repouso) para conferir o visual.
+// Ilha na demonstração/teste visual: "demo.musica"="0"/"demo.avisos"="0" deixam a ilha parada (repouso) para conferir o visual.
 const demoFlag = (chave: string) => { try { return localStorage.getItem(chave) !== "0"; } catch { return true; } };
 let demoTocando = true;
 let demoAvisos: AvisoDoAparelho[] = [
@@ -66,8 +65,6 @@ export const motorDemo: Motor = {
   autenticar: async () => true,
   definirPapelSistema: async () => true,
   avisos: async () => (demoFlag("demo.avisos") ? demoAvisos : []),
-  marvinInstalado: async () => demoFlag("demo.marvin"),
-  abrirMarvin: async (ouvindo) => { avisar(ouvindo ? "(demonstração) abriria o Marvin já ouvindo" : "(demonstração) abriria a janela do Marvin"); return true; },
   abrirAviso: async () => { avisar("(demonstração) abriria o app da notificação"); return true; },
   dispensarAviso: async (id) => { demoAvisos = demoAvisos.filter((a) => a.id !== id); },
   responderAviso: async (_id, texto) => { avisar(`(demonstração) responderia: ${texto}`); return true; },
