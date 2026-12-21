@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { acaoNaDirecao, type AcaoOrbe, type ModeloOrbe } from "../dados.ts";
 import { Icone, type NomeIcone } from "../icones";
 
-export const ORBE_NOMES: Record<AcaoOrbe, { nome: string; icone: NomeIcone }> = {
+export const ORBE_NOMES: Record<AcaoOrbe, { nome: string; curto?: string; icone: NomeIcone }> = {
   menu: { nome: "Menu", icone: "lista" }, gaveta: { nome: "Apps", icone: "gaveta" }, pesquisa: { nome: "Buscar", icone: "pesquisa" },
   widgets: { nome: "Widgets", icone: "widgets" }, papel: { nome: "Papel", icone: "papel" }, estudio: { nome: "Estúdio", icone: "estudio" },
-  configuracoes: { nome: "Configurações", icone: "engrenagem" },
+  // No círculo, "Configurações" estourava a caixa: o rótulo curto cabe inteiro; o nome
+  // completo fica no aria-label, na lista e na dica do modelo direcional.
+  configuracoes: { nome: "Configurações", curto: "Ajustes", icone: "engrenagem" },
   organizar: { nome: "Organizar", icone: "brilho" }, bloquear: { nome: "Travar", icone: "cadeado" }, seguro: { nome: "Seguro", icone: "escudo" },
 };
 export const MODELOS_ORBE_NOMES: Record<ModeloOrbe, { nome: string; texto: string }> = {
@@ -62,8 +64,8 @@ export function Orbe({ x, y, modelo, atalhos, aoEscolher, aoFechar }: { x: numbe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [direcional, cx, cy, atalhos]);
   const item = (a: AcaoOrbe, estilo?: React.CSSProperties) => (
-    <button key={a} type="button" className={`orbe-item${direcional && destaque === a ? " destaque" : ""}`} data-acao={a} style={estilo} onClick={() => escolher(a)}>
-      <Icone nome={ORBE_NOMES[a].icone} tam={24} /><span>{ORBE_NOMES[a].nome}</span>
+    <button key={a} type="button" className={`orbe-item${direcional && destaque === a ? " destaque" : ""}`} data-acao={a} style={estilo} aria-label={ORBE_NOMES[a].nome} onClick={() => escolher(a)}>
+      <Icone nome={ORBE_NOMES[a].icone} tam={24} /><span>{ORBE_NOMES[a].curto ?? ORBE_NOMES[a].nome}</span>
     </button>
   );
 

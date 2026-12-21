@@ -116,58 +116,6 @@ public class VSpacePlugin extends Plugin {
         });
     }
 
-    // Super ilha (Fase 1): com o Marvin instalado, a ilha da home abre a janela dele.
-    // REGRA DE SEGURANÇA: aqui só se ABRE o Marvin — nunca vai texto/comando no Intent (sem extras),
-    // porque outro app poderia mandar "apaga…". Quem ouve, confirma e executa é o Marvin.
-    private static final String PACOTE_MARVIN = "tech.vetorial.marvin";
-    private static final String JANELA_MARVIN = "tech.vetorial.marvin.PopupActivity";
-    private static final String ACAO_OUVIR_MARVIN = "tech.vetorial.marvin.OUVIR";
-
-    /** O Marvin está instalado? Sem permissão nova: o V-Space já tem QUERY_ALL_PACKAGES para listar os apps. */
-    @PluginMethod
-    public void marvinInstalado(PluginCall call) {
-        boolean instalado = false;
-        try {
-            getContext().getPackageManager().getPackageInfo(PACOTE_MARVIN, 0);
-            instalado = true;
-        } catch (Exception naoInstalado) { instalado = false; }
-        JSObject r = new JSObject();
-        r.put("instalado", instalado);
-        call.resolve(r);
-    }
-
-    /** Abre a janela do Marvin (PopupActivity); ouvindo=true usa a ação OUVIR e ele abre já ouvindo. Sem extras, sempre. */
-    @PluginMethod
-    public void abrirMarvin(PluginCall call) {
-        boolean ouvindo = Boolean.TRUE.equals(call.getBoolean("ouvindo", false));
-        boolean ok = false;
-        // 1) a janela do Marvin (cartão por cima da home, fecha sozinha)
-        try {
-            Intent i = new Intent();
-            i.setComponent(new ComponentName(PACOTE_MARVIN, JANELA_MARVIN));
-            if (ouvindo) i.setAction(ACAO_OUVIR_MARVIN);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            getContext().startActivity(i);
-            ok = true;
-        } catch (Exception semJanela) { ok = false; }
-        // 2) Marvin antigo sem a janela: abre o app (a tela principal também entende a ação OUVIR)
-        if (!ok) {
-            try {
-                Intent i = ouvindo
-                    ? new Intent(ACAO_OUVIR_MARVIN).setComponent(new ComponentName(PACOTE_MARVIN, PACOTE_MARVIN + ".MainActivity"))
-                    : getContext().getPackageManager().getLaunchIntentForPackage(PACOTE_MARVIN);
-                if (i != null) {
-                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    getContext().startActivity(i);
-                    ok = true;
-                }
-            } catch (Exception naoAbriu) { ok = false; }
-        }
-        JSObject r = new JSObject();
-        r.put("ok", ok);
-        call.resolve(r);
-    }
-
     @PluginMethod
     public void abrir(PluginCall call) {
         String pacote = call.getString("pacote", "");
@@ -296,7 +244,8 @@ public class VSpacePlugin extends Plugin {
     @PluginMethod
     public void configurarIlha(PluginCall call) {
         getContext().getSharedPreferences(IlhaFlutuante.PREFS, Context.MODE_PRIVATE).edit()
-            .putBoolean("fora", call.getBoolean("fora", true)).putBoolean("avisos", call.getBoolean("avisos", true)).putBoolean("sigilo", call.getBoolean("sigilo", false)).apply();
+            .putBoolean("fora", call.getBoolean("fora", true)).putBoolean("avisos", call.getBoolean("avisos", true)).putBoolean("sigilo", call.getBoolean("sigilo", false))
+            .putString("forma", call.getString("forma", "Notch")).putString("face", call.getString("face", "Olhinhos")).putBoolean("barraPreta", call.getBoolean("barraPreta", true)).apply();
         call.resolve();
     }
 

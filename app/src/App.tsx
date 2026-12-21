@@ -231,7 +231,7 @@ export default function App() {
   useEffect(() => { definirPrefsWidgets(banco.prefsWidgets.unidade, banco.prefsWidgets.semana); document.documentElement.dataset.fundoExterno = banco.prefsWidgets.fundoExterno; }, [banco.prefsWidgets]);
   useEffect(() => { ligarVibracao(banco.vibrar); }, [banco.vibrar]);
   useEffect(() => { document.documentElement.dataset.barraPreta = String(banco.visual.barraPreta); }, [banco.visual.barraPreta]);
-  useEffect(() => { void motor.configurarIlha({ fora: banco.visual.ilha && banco.visual.ilhaFora, avisos: banco.visual.avisos, sigilo: banco.visual.sigilo }); }, [banco.visual.ilha, banco.visual.ilhaFora, banco.visual.avisos, banco.visual.sigilo]);
+  useEffect(() => { void motor.configurarIlha({ fora: banco.visual.ilha && banco.visual.ilhaFora, avisos: banco.visual.avisos, sigilo: banco.visual.sigilo, forma: banco.visual.forma, face: banco.visual.face, barraPreta: banco.visual.barraPreta }); }, [banco.visual.ilha, banco.visual.ilhaFora, banco.visual.avisos, banco.visual.sigilo, banco.visual.forma, banco.visual.face, banco.visual.barraPreta]);
   abrirSeguroRef.current = abrirSeguro;
   const temCamada = !!(orbe || seguro || busca || pedirConta || menu || menuVazio || criarPastaAberto || nova || agrupar || rever || pastaAberta || estudio || gaveta || favoritosAberto || addCat || mover || novaCat || organizar);
   temCamadaRef.current = temCamada;
@@ -326,7 +326,7 @@ export default function App() {
     else if (a === "widgets") setEstudio("widgets");
     else if (a === "papel") setEstudio("papel" as AbaEstudio);
     else if (a === "estudio") setEstudio("visual");
-    else if (a === "configuracoes") setEstudio("config/geral");
+    else if (a === "configuracoes") setEstudio("config/visao");
     else if (a === "organizar") setOrganizar(true);
     else if (a === "gaveta") setGaveta({ busca: false });
     else if (a === "pesquisa") setBusca(true);
@@ -338,7 +338,7 @@ export default function App() {
 
   return (
     <>
-      <Inicio banco={banco} aoMudarWidgets={(ws) => mudar((b) => ({ ...b, widgets: ws }))} porPacote={porPacote} aoAbrirApp={abrir} aoMenuApp={(pacote, origem) => { marcarDicaVista("segurar"); setMenu({ pacote, origem }); }} aoAbrirPasta={setPastaAberta}
+      <Inicio banco={banco} aoMudarWidgets={(ws) => mudar((b) => ({ ...b, widgets: ws }))} aoMudarVisual={(visual) => mudar((b) => ({ ...b, visual }))} porPacote={porPacote} aoAbrirApp={abrir} aoMenuApp={(pacote, origem) => { marcarDicaVista("segurar"); setMenu({ pacote, origem }); }} aoAbrirPasta={setPastaAberta}
         aoGesto={(a) => gestoRef.current(a)} aoGaveta={(abrirBusca) => (abrirBusca ? setBusca(true) : setGaveta({ busca: false }))} aoEstudio={() => setEstudio("visual")} aoMenuVazio={(ponto) => { marcarDicaVista("orbe"); if (banco.orbe.ligado) setOrbe(ponto); else setMenuVazio(true); }} papel={papel}
         aoMenuFavorito={(pacote) => { marcarDicaVista("segurar"); setMenu({ pacote, origem: "favorito" }); }} aoMenuCategoria={(pacote) => { marcarDicaVista("segurar"); setMenu({ pacote, origem: "categoria" }); }}
         aoAdicionarFavorito={() => setFavoritosAberto(true)} aoAdicionarNaCategoria={setAddCat} aoOrganizar={() => setOrganizar(true)} aoNovaCategoria={() => setNovaCat(true)} />

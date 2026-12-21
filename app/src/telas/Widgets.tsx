@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ajustarWidget, alturaDosWidgets, editarWidget, COLUNAS_WIDGET, estiloDoWidget, ESTILOS_WIDGET, moverWidget, NOMES_ESTILO_WIDGET, NOMES_WIDGET, type EstiloWidget, type Retangulo, type TipoWidget, type Widget } from "../dados.ts";
 import { Icone } from "../icones";
 import { CorpoExtra, CorpoVivo, EXEMPLO, definirLugar } from "./WidgetsExtra";
 import { ExternoCorpo } from "./Externos";
-import { comportamentoRolagem, usePressaoLonga } from "../ui";
+import { usePressaoLonga } from "../ui";
 import { motor } from "../motor";
 import { assinarRelogio } from "../selos";
 import { angulosDoRelogio, buscarClima, descreverTempo, diasAte, fraseDoDia, gradeDoMes, horaDoEvento, minutosSegundos, type Bateria, type Clima, type Evento } from "../widgets";
@@ -253,44 +253,77 @@ const GAP = 8, LINHA = 64;
 type Borda = "esq" | "dir" | "topo" | "base";
 interface Arrasto { id: string; modo: "mover" | Borda; x0: number; y0: number; dx: number; dy: number; pw: number; ph: number; original: Widget; prop: Retangulo | null }
 
-function Celula({ w, selecionado, bloqueado, arrasto, aoSelecionar, aoPressionar, aoReligar, aoRemover }: { w: Widget; selecionado: boolean; bloqueado: boolean; arrasto: Arrasto | null; aoSelecionar: () => void; aoPressionar: (e: React.PointerEvent, modo: "mover" | Borda) => void; aoReligar: () => void; aoRemover: () => void }) {
+function Celula({ w, selecionado, editando, bloqueado, arrasto, aoSelecionar, aoPressionar, aoReligar, aoRemover }: { w: Widget; selecionado: boolean; editando: boolean; bloqueado: boolean; arrasto: Arrasto | null; aoSelecionar: () => void; aoPressionar: (e: React.PointerEvent, modo: "mover" | Borda) => void; aoReligar: () => void; aoRemover: () => void }) {
   const longa = usePressaoLonga(() => { if (!bloqueado) aoSelecionar(); });
   const meu = arrasto && arrasto.id === w.id ? arrasto : null;
   const r: Retangulo = meu && meu.modo !== "mover" && meu.prop ? meu.prop : w;
   const mover = meu && meu.modo === "mover" ? `translate(${meu.dx}px, ${meu.dy}px)` : undefined;
   return (
-    <article className="widget" data-tipo={w.tipo} data-estilo={w.estilo} data-selecionado={selecionado} data-movendo={!!meu} data-sombra={w.sombra ? "1" : undefined}
+    <article className="widget" data-tipo={w.tipo} data-estilo={w.estilo} data-selecionado={selecionado} data-editando={selecionado && editando} data-movendo={!!meu} data-sombra={w.sombra ? "1" : undefined}
       style={{ gridColumn: `${r.x + 1} / span ${r.w}`, gridRow: `${r.y + 1} / span ${r.h}`, transform: mover, ...(w.cantos !== undefined ? { "--cantos": `${w.cantos}px` } : {}), ...(w.espaco !== undefined ? { "--w-espaco": `${w.espaco}px` } : {}), ...(w.escala ? { "--w-escala": String(w.escala / 100) } : {}) } as React.CSSProperties} aria-label={NOMES_WIDGET[w.tipo]}
       onPointerDown={longa.onPointerDown} onPointerMove={longa.onPointerMove} onPointerUp={longa.onPointerUp} onPointerLeave={longa.onPointerLeave} onPointerCancel={longa.onPointerCancel} onContextMenu={longa.onContextMenu}>
       {CORPO(w, { aoReligar, aoRemover })}
       {selecionado && (
-        <div className="widget-edicao" onPointerDown={(e) => aoPressionar(e, "mover")}>
-          {(["esq", "dir", "topo", "base"] as Borda[]).map((b) => <span key={b} className="widget-alca" data-borda={b} role="button" aria-label={`Mudar o tamanho pela borda ${{ esq: "da esquerda", dir: "da direita", topo: "de cima", base: "de baixo" }[b]}`} onPointerDown={(e) => { e.stopPropagation(); aoPressionar(e, b); }}><i /></span>)}
+        <div className="widget-edicao" data-modo={editando ? "editar" : "mover"} onPointerDown={(e) => aoPressionar(e, "mover")}>
+          {editando && (["esq", "dir", "topo", "base"] as Borda[]).map((b) => <span key={b} className="widget-alca" data-borda={b} role="button" aria-label={`Mudar o tamanho pela borda ${{ esq: "da esquerda", dir: "da direita", topo: "de cima", base: "de baixo" }[b]}`} onPointerDown={(e) => { e.stopPropagation(); aoPressionar(e, b); }}><i /></span>)}
         </div>
       )}
     </article>
   );
 }
 
-/** Área de widgets livres da tela inicial: grade de 4 colunas. Segure um widget para mover, redimensionar ou mudar o estilo. */
+/**
+ * Área de widgets livres da tela inicial: grade de 4 colunas.
+ * Segurar um widget NÃO mexe na tela: ele fica exatamente onde está, ganha o contorno de
+ * seleção e uma caixinha pequena (Editar / OK) aparece perto dele. Arrastar move livremente
+ * (o fantasma mostra a célula de destino) e o OK fixa onde a pessoa soltou. Só o Editar
+ * abre o menu completo. Nada de espaçador no fluxo nem rolagem automática: era isso que
+ * fazia o widget "pular para cima" ao segurar.
+ */
 export function AreaWidgets({ widgets, bloqueado, aoMudar }: { widgets: Widget[]; bloqueado: boolean; aoMudar: (ws: Widget[]) => void }) {
   const [sel, setSel] = useState<string | null>(null);
+  const [modo, setModo] = useState<"mover" | "editar">("mover");
   const [vista, setVista] = useState<"raiz" | "tamanho" | "personalizar" | "ajustes" | "mais" | "estilo">("raiz");
-  useEffect(() => { setVista("raiz"); }, [sel]);
   const [arr, setArr] = useState<Arrasto | null>(null);
   const area = useRef<HTMLDivElement>(null);
+  const caixa = useRef<HTMLDivElement>(null);
+  const [caixaPos, setCaixaPos] = useState<{ left: number; top: number } | null>(null);
   const atual = widgets.find((w) => w.id === sel) ?? null;
   definirLugar(widgets);
-  useEffect(() => { if (sel && !widgets.some((w) => w.id === sel)) setSel(null); }, [widgets, sel]);
-  useEffect(() => { if (bloqueado) setSel(null); }, [bloqueado]);
-  // segurar um widget real (desenhado pelo Android) abre a edição dele
+  const selecionar = (id: string) => { setSel(id); setModo("mover"); setVista("raiz"); setCaixaPos(null); };
+  const fechar = () => { setSel(null); setModo("mover"); setVista("raiz"); setCaixaPos(null); };
+  useEffect(() => { if (sel && !widgets.some((w) => w.id === sel)) fechar(); }, [widgets, sel]);
+  useEffect(() => { if (bloqueado) fechar(); }, [bloqueado]);
+  // segurar um widget real (desenhado pelo Android) seleciona ele do mesmo jeito, no lugar
   useEffect(() => {
-    const f = (e: Event) => { const id = (e as CustomEvent<number>).detail; const w = widgets.find((x) => x.tipo === "externo" && x.appId === id); if (w && !bloqueado) setSel(w.id); };
+    const f = (e: Event) => { const id = (e as CustomEvent<number>).detail; const w = widgets.find((x) => x.tipo === "externo" && x.appId === id); if (w && !bloqueado) selecionar(w.id); };
     window.addEventListener("vspace-widget-longo", f);
     return () => window.removeEventListener("vspace-widget-longo", f);
   }, [widgets, bloqueado]);
-  // ao editar, traz o widget para a parte de cima da tela, longe do quadro de opções
-  useEffect(() => { if (sel) window.setTimeout(() => area.current?.querySelector<HTMLElement>("[data-selecionado=true]")?.scrollIntoView({ block: "nearest", behavior: comportamentoRolagem() }), 60); }, [sel]);
+  // a caixinha Editar/OK fica perto do widget (acima, ou abaixo se não couber), sempre
+  // dentro da tela e fora das barras do Android; ela é fixa, então não empurra nada
+  useLayoutEffect(() => {
+    if (!atual || modo !== "mover" || arr) return;
+    const medir = () => {
+      const alvo = area.current?.querySelector<HTMLElement>("[data-selecionado=true]");
+      const cx = caixa.current;
+      if (!alvo || !cx) return;
+      const r = alvo.getBoundingClientRect();
+      const w = cx.offsetWidth, h = cx.offsetHeight;
+      const estilo = getComputedStyle(document.documentElement);
+      const topoBarra = parseFloat(estilo.getPropertyValue("--barra-topo")) || 0;
+      const baseBarra = parseFloat(estilo.getPropertyValue("--barra-base")) || 0;
+      const left = Math.max(12, Math.min(window.innerWidth - w - 12, r.left + r.width / 2 - w / 2));
+      const acima = r.top - h - 14;
+      const abaixo = r.bottom + 14;
+      const top = acima >= topoBarra + 12 ? acima : Math.min(abaixo, window.innerHeight - baseBarra - h - 12);
+      setCaixaPos({ left: Math.round(left), top: Math.round(Math.max(topoBarra + 12, top)) });
+    };
+    medir();
+    window.addEventListener("resize", medir);
+    window.addEventListener("scroll", medir, true);
+    return () => { window.removeEventListener("resize", medir); window.removeEventListener("scroll", medir, true); };
+  }, [atual, modo, arr, widgets]);
   if (!widgets.length) return null;
 
   const proposta = (a: Arrasto): Retangulo | null => {
@@ -332,25 +365,38 @@ export function AreaWidgets({ widgets, bloqueado, aoMudar }: { widgets: Widget[]
       .then((r) => aoMudar(widgets.map((x) => (x.id === w.id ? { ...x, appId: r.id } : x))))
       .catch(() => window.dispatchEvent(new CustomEvent("demo-aviso", { detail: "Não consegui religar esse widget. Veja se o app dele ainda está instalado." })));
   };
-  const remover = (w: Widget) => { aoMudar(widgets.filter((x) => x.id !== w.id)); if (sel === w.id) setSel(null); };
+  const remover = (w: Widget) => { aoMudar(widgets.filter((x) => x.id !== w.id)); if (sel === w.id) fechar(); };
 
   return (
     <>
       <div className="widgets-area" ref={area} role="region" aria-label="Widgets" style={{ gridTemplateRows: `repeat(${Math.max(1, alturaDosWidgets(widgets))}, ${LINHA}px)` }}
         onPointerMove={mexer} onPointerUp={soltar} onPointerCancel={() => setArr(null)}
-        onPointerDown={(e) => { if (e.target === e.currentTarget) setSel(null); }}>
-        {widgets.map((w) => <Celula key={w.id} w={w} selecionado={w.id === sel} bloqueado={bloqueado} arrasto={arr} aoSelecionar={() => setSel(w.id)} aoPressionar={(e, m) => iniciar(e, w, m)} aoReligar={() => religar(w)} aoRemover={() => remover(w)} />)}
+        onPointerDown={(e) => { if (e.target === e.currentTarget) fechar(); }}>
+        {widgets.map((w) => <Celula key={w.id} w={w} selecionado={w.id === sel} editando={modo === "editar"} bloqueado={bloqueado} arrasto={arr} aoSelecionar={() => selecionar(w.id)} aoPressionar={(e, m) => iniciar(e, w, m)} aoReligar={() => religar(w)} aoRemover={() => remover(w)} />)}
         {fantasma && <div className="widget-fantasma" aria-hidden style={{ gridColumn: `${fantasma.x + 1} / span ${fantasma.w}`, gridRow: `${fantasma.y + 1} / span ${fantasma.h}` }} />}
       </div>
-      {atual && <div className="widget-reserva" data-vista={vista} aria-hidden />}
-      {atual && (
+      {atual && modo === "mover" && (
+        <div ref={caixa} className="widget-mover-caixa" role="dialog" aria-label={`Mover ${atual.titulo || NOMES_WIDGET[atual.tipo]}`}
+          data-arrastando={!!arr} style={caixaPos ? { left: caixaPos.left, top: caixaPos.top } : { visibility: "hidden" }}>
+          <span className="widget-mover-texto"><strong>{atual.titulo || NOMES_WIDGET[atual.tipo]}</strong><small>Arraste para mover</small></span>
+          <button type="button" className="widget-mover-editar" onClick={() => { setModo("editar"); setVista("raiz"); }}><Icone nome="paleta" tam={18} /><span>Editar</span></button>
+          <button type="button" className="widget-mover-ok" onClick={fechar}><Icone nome="ok" tam={18} /><span>OK</span></button>
+        </div>
+      )}
+      {atual && modo === "editar" && (
         <div className="widget-acoes" role="dialog" aria-label={`Editar ${NOMES_WIDGET[atual.tipo]}`}>
           <span className="widget-acoes-alca" aria-hidden />
           <div className="widget-acoes-topo">
-            {vista !== "raiz" && <button type="button" className="acao-voltar" aria-label="Voltar" onClick={() => setVista("raiz")}><Icone nome="seta" tam={18} className="rotate-180" /></button>}
-            <span className="widget-acoes-titulo"><strong>{vista === "raiz" ? (atual.titulo || NOMES_WIDGET[atual.tipo]) : TITULOS_VISTA[vista]}</strong>{vista === "raiz" && <span className="widget-acoes-meta"><em>{atual.tipo === "externo" ? "Widget de outro app" : "Widget do V-Space"}</em><em>{atual.w}×{atual.h}</em></span>}{vista === "raiz" && <span className="widget-acoes-dica">Arraste o widget para mover · puxe as alças para mudar o tamanho</span>}</span>
-            {vista === "raiz" && <button type="button" className="botao-pronto" onClick={() => setSel(null)}><Icone nome="ok" tam={18} /><span>Pronto</span></button>}
+            <button type="button" className="acao-voltar" aria-label={vista === "raiz" ? "Voltar para mover" : "Voltar"} onClick={() => (vista === "raiz" ? setModo("mover") : setVista("raiz"))}><Icone nome="seta" tam={18} className="rotate-180" /></button>
+            <span className="widget-acoes-titulo"><strong>{vista === "raiz" ? (atual.titulo || NOMES_WIDGET[atual.tipo]) : TITULOS_VISTA[vista]}</strong>{vista === "raiz" && <span className="widget-acoes-meta"><em>{atual.tipo === "externo" ? "Widget de outro app" : "Widget do V-Space"}</em><em>{atual.w}×{atual.h}</em></span>}{vista === "raiz" && <span className="widget-acoes-dica">Puxe as alças nas bordas para mudar o tamanho · a seta volta para mover</span>}</span>
+            {vista === "raiz" && <button type="button" className="botao-pronto" onClick={fechar}><Icone nome="ok" tam={18} /><span>Pronto</span></button>}
           </div>
+          {vista === "raiz" && atual.tipo !== "externo" && (
+            <article className="widget widget-acoes-previa" data-estilo={atual.estilo} data-sombra={atual.sombra ? "1" : undefined} aria-hidden inert
+              style={{ ...(atual.cantos !== undefined ? { "--cantos": `${atual.cantos}px` } : {}), ...(atual.espaco !== undefined ? { "--w-espaco": `${atual.espaco}px` } : {}), ...(atual.escala ? { "--w-escala": String(atual.escala / 100) } : {}) } as React.CSSProperties}>
+              {CORPO(atual)}
+            </article>
+          )}
           {vista === "raiz" && (
             <>
               <div className="acoes-widget">
@@ -358,7 +404,7 @@ export function AreaWidgets({ widgets, bloqueado, aoMudar }: { widgets: Widget[]
                 <button type="button" className="acao-cartao destaque" onClick={() => setVista("personalizar")}><span className="acao-icone"><Icone nome="paleta" tam={22} /></span><span className="acao-texto"><strong>Personalizar</strong><small>Cor, fundo e cantos</small></span></button>
                 <button type="button" className="acao-cartao" onClick={() => setVista("ajustes")}><span className="acao-icone"><Icone nome="engrenagem" tam={20} /></span><span className="acao-texto"><strong>Ajustes</strong></span></button>
                 <button type="button" className="acao-cartao" onClick={() => setVista("mais")}><span className="acao-icone"><Icone nome="mais" tam={20} /></span><span className="acao-texto"><strong>Mais</strong></span></button>
-                <button type="button" className="acao-cartao perigo" onClick={() => { aoMudar(widgets.filter((w) => w.id !== atual.id)); setSel(null); }}><span className="acao-icone"><Icone nome="lixeira" tam={20} /></span><span className="acao-texto"><strong>Remover</strong></span></button>
+                <button type="button" className="acao-cartao perigo" onClick={() => { aoMudar(widgets.filter((w) => w.id !== atual.id)); fechar(); }}><span className="acao-icone"><Icone nome="lixeira" tam={20} /></span><span className="acao-texto"><strong>Remover</strong></span></button>
               </div>
             </>
           )}
@@ -391,7 +437,7 @@ export function AreaWidgets({ widgets, bloqueado, aoMudar }: { widgets: Widget[]
                 </div>
               )}
               {atual.tipo === "externo" && <label className="widget-campo">Nome<input type="text" value={atual.titulo ?? ""} maxLength={60} onChange={(e) => aoMudar(editarWidget(widgets, atual.id, { titulo: e.target.value }))} /></label>}
-              {atual.tipo !== "notas" && atual.tipo !== "contagem" && atual.tipo !== "externo" && <p className="text-sm text-suave">Este widget não tem ajustes próprios. A unidade de temperatura e o primeiro dia da semana ficam em Estúdio › Widgets › Geral.</p>}
+              {atual.tipo !== "notas" && atual.tipo !== "contagem" && atual.tipo !== "externo" && <p className="text-sm text-suave">Este widget não tem ajustes próprios. A unidade de temperatura e o primeiro dia da semana ficam em Estúdio › Widgets › Preferências.</p>}
             </>
           )}
           {vista === "mais" && (

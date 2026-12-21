@@ -101,7 +101,7 @@ const Simbolo = ({ c, tam = "1.9rem" }: { c: Clima; tam?: string }) => <span ari
 
 function Musicas({ tipo, d }: { tipo: TipoWidget; d: Dados }) {
   const m = d.musica;
-  if (!m.tem) return <div className="widget-corpo"><div className="widget-leve">Nada tocando agora. Toque algo no seu app de música{d.musica.tem === false ? "; a música precisa do acesso às notificações (Estúdio › Configurações › Atalhos)." : "."}</div></div>;
+  if (!m.tem) return <div className="widget-corpo"><div className="widget-leve">Nada tocando agora. Toque algo no seu app de música{d.musica.tem === false ? "; a música precisa do acesso às notificações (Estúdio › Início › Música e atalhos)." : "."}</div></div>;
   const icone = m.capa ? <img src={m.capa} alt="" draggable={false} /> : <Icone nome="nota" tam={28} />;
   const capa = d.previa ? <span className="mus-capa" aria-hidden>{icone}</span> : <button type="button" className="mus-capa" aria-label={`Abrir ${m.app ?? "o app de música"}`} onClick={() => m.pacote && d.abrirApp(m.pacote)}>{icone}</button>;
   const B = (d.previa ? "span" : "button") as "button";

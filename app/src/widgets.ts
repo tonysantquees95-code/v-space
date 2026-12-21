@@ -1,6 +1,6 @@
 // Dados dos widgets: clima (Open-Meteo, sem chave), bateria e agenda (vêm do aparelho). A parte pura é testada no Node.
 import type { NomeIcone } from "./icones.tsx";
-/** Preferências dos widgets (Estúdio › Widgets › Geral): unidade de temperatura e primeiro dia da semana (0 = domingo, 1 = segunda, 6 = sábado). */
+/** Preferências dos widgets (Estúdio › Widgets › Preferências): unidade de temperatura e primeiro dia da semana (0 = domingo, 1 = segunda, 6 = sábado). */
 export type UnidadeTemp = "c" | "f";
 let unidadeTemp: UnidadeTemp = "c";
 let inicioSemana = 0;
