@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icone } from "../icones";
 import { motor, type AvisoDoAparelho, type Musica } from "../motor";
-import type { Visual } from "../visual.ts";
+import { FACES, type Visual } from "../visual.ts";
+import { Interruptor, usePressaoLonga } from "../ui";
+import { ocultarExternos } from "./Externos";
 import { tipoNaIlha, veiculo, ILHA_DESENHO } from "../ilha.ts";
 import { useAgora } from "./Relogio";
 
@@ -98,7 +100,7 @@ const PASSAGEM_MS = 7000;
 const ARRASTO = 36;
 
 /** A ilha no alto. Corrida, entrega e música ficam; mensagem, e-mail e banco passam e voltam. Arrastar para baixo abre a resposta. */
-export function Ilha({ visual, musicaLigada, aoAbrirApp }: { visual: Visual; musicaLigada: boolean; aoAbrirApp: (pacote: string) => void }) {
+export function Ilha({ visual, musicaLigada, aoAbrirApp, aoMudarVisual }: { visual: Visual; musicaLigada: boolean; aoAbrirApp: (pacote: string) => void; aoMudarVisual?: (v: Visual) => void }) {
   const agora = useAgora(5000);
   const [liberada, setLiberada] = useState(true);
   const [avisosTodos, setAvisosTodos] = useState<AvisoDoAparelho[]>([]);
@@ -108,6 +110,8 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp }: { visual: Visual; mus
   const [musicaFora, setMusicaFora] = useState<{ sig: string; tocando: boolean } | null>(null);
   const x0 = useRef(0);
   const [aberta, setAberta] = useState(false);
+  const [editando, setEditando] = useState(false);
+  const segurarIlha = usePressaoLonga(() => { if (aoMudarVisual) { setAberta(false); setEditando(true); } });
   const [passando, setPassando] = useState<string | null>(null);
   const [respondendo, setRespondendo] = useState<string | null>(null);
   const [rascunho, setRascunho] = useState("");
@@ -217,8 +221,10 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp }: { visual: Visual; mus
       <section className={`ilha ${visual.forma === "Notch" ? "notch" : ""} ${aberta ? "aberta" : ""}`} data-estado={estado} aria-label="Ilha" style={varsDaIlha}>
         <div className="ilha-barra" {...puxar(principal)}>
           <button type="button" className="ilha-topo" data-parada={parada}
-            aria-label={parada ? (recados.length ? `Ilha, ${recados.length} não lidas` : "Ilha, nada acontecendo") : undefined} aria-expanded={aberta}
+            aria-label={parada ? (recados.length ? `Ilha, ${recados.length} não lidas. Segure para personalizar a ilha` : "Ilha, nada acontecendo. Segure para personalizar a ilha") : "Ilha. Segure para personalizar a ilha"} aria-expanded={aberta}
+            onPointerDown={segurarIlha.onPointerDown} onPointerMove={segurarIlha.onPointerMove} onPointerUp={segurarIlha.onPointerUp} onPointerLeave={segurarIlha.onPointerLeave} onPointerCancel={segurarIlha.onPointerCancel} onContextMenu={segurarIlha.onContextMenu}
             onClick={() => {
+              if (segurarIlha.foiLongo()) return;
               if (arrastou.current) { arrastou.current = false; return; }
               setAberta((v) => !v);
             }}>
@@ -270,6 +276,67 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp }: { visual: Visual; mus
           </div>
         )}
       </section>
+      {editando && aoMudarVisual && <EditorIlha visual={visual} aoMudar={aoMudarVisual} aoFechar={() => setEditando(false)} />}
     </>
+  );
+}
+
+/**
+ * Editor da ilha (segurar a ilha, igual ao relógio e aos widgets): as mesmas opções do
+ * Estúdio › Visual › Ilha, com prévia viva — cada toque vale na hora.
+ */
+function EditorIlha({ visual, aoMudar, aoFechar }: { visual: Visual; aoMudar: (v: Visual) => void; aoFechar: () => void }) {
+  const mudar = (parte: Partial<Visual>) => aoMudar({ ...visual, ...parte });
+  // widget real de outro app é desenhado por cima da tela web: some enquanto o editor está aberto
+  useEffect(() => { ocultarExternos(true, "editor-ilha"); return () => ocultarExternos(false, "editor-ilha"); }, []);
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") aoFechar(); };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [aoFechar]);
+  const opcao = (titulo: string, texto: string, ligado: boolean, aoTrocar: (v: boolean) => void) => (
+    <div className="relogio-editor-opcao">
+      <span><strong>{titulo}</strong><small>{texto}</small></span>
+      <Interruptor rotulo={titulo} ligado={ligado} aoMudar={aoTrocar} />
+    </div>
+  );
+  const escolhas = <T extends string>(rotulo: string, valor: T, opcoes: readonly T[], aoTrocar: (v: T) => void) => (
+    <div className="ilha-editor-escolhas" role="group" aria-label={rotulo}>
+      {opcoes.map((o) => <button key={o} type="button" className="busca-chip" aria-pressed={valor === o} onClick={() => aoTrocar(o)}>{o}</button>)}
+    </div>
+  );
+  return (
+    <div className="relogio-editor-fundo" onClick={aoFechar}>
+      <div className="relogio-editor" role="dialog" aria-modal="true" aria-label="Personalizar a ilha" onClick={(e) => e.stopPropagation()}>
+        <span className="widget-acoes-alca" aria-hidden />
+        <div className="relogio-editor-topo">
+          <span className="relogio-editor-icone" aria-hidden><Icone nome="celular" tam={22} /></span>
+          <span className="relogio-editor-titulo"><strong>Personalizar a ilha</strong><small>Cada escolha vale na hora, sem sair daqui.</small></span>
+          <button type="button" className="botao-pronto" onClick={aoFechar}><Icone nome="ok" tam={18} /><span>Pronto</span></button>
+        </div>
+        <div className="relogio-editor-previa ilha-editor-previa" aria-hidden>
+          <section className={`ilha ${visual.forma === "Notch" ? "notch" : ""}`} data-estado="parada" style={varsDaIlha}>
+            <div className="ilha-barra"><span className="ilha-topo" data-parada="true"><Rosto face={visual.face} viva={false} livre={false} />{visual.face === "Nenhum" && <span className="ilha-fim num">09:41</span>}</span></div>
+          </section>
+        </div>
+        <section className="relogio-editor-secao">
+          <h3>Formato</h3>
+          {escolhas("Formato da ilha", visual.forma, ["Pílula", "Notch"] as const, (forma) => mudar({ forma }))}
+        </section>
+        <section className="relogio-editor-secao">
+          <h3>Carinha</h3>
+          {escolhas("Carinha da ilha", visual.face, FACES, (face) => mudar({ face }))}
+        </section>
+        <section className="relogio-editor-secao">
+          <h3>Opções</h3>
+          <div className="ilha-editor-opcoes">
+            {opcao("Ilha por cima dos outros apps", "Aparece em outros apps quando há música, corrida, entrega ou mensagem nova.", visual.ilhaFora, (ilhaFora) => { mudar({ ilhaFora }); if (ilhaFora) void motor.sobreporPermitido().then((ok) => { if (!ok) void motor.pedirSobrepor(); }); })}
+            {opcao("Barra de notificações preta", "Pinta a barra de cima de preto e encaixa a ilha nela, como no recorte da câmera.", visual.barraPreta, (barraPreta) => mudar({ barraPreta }))}
+            {opcao("Notificações na ilha", "Corridas e entregas ficam fixas. Mensagens, e-mail e banco passam e a ilha volta.", visual.avisos, (avisos) => mudar({ avisos }))}
+            {opcao("Esconder o conteúdo", "Mostra só o nome do app.", visual.sigilo, (sigilo) => mudar({ sigilo }))}
+          </div>
+        </section>
+      </div>
+    </div>
   );
 }

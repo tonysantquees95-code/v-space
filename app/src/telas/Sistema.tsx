@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Banco, MusicaOpc, Widget } from "../dados.ts";
 import { Icone } from "../icones";
 import { motor, type Musica, type Sistema } from "../motor";
@@ -22,10 +22,35 @@ export function MiniPlayer({ ligado, aoAbrirApp, opc = { largura: "1/1", alinhar
   const [m, setM] = useState<Musica>({ tem: false });
   const ler = useCallback(() => { void motor.musicaPermitida().then((p) => (p ? motor.musica() : { tem: false })).then(setM); }, []);
   useSondagem(ler, 2500, ligado);
+  // arrastar para o lado tira o player da tela inicial (igual à ilha), sem fechar o app de música:
+  // dispensado pausado, ele volta quando a música voltar a tocar ou trocar a faixa
+  const [fora, setFora] = useState<{ sig: string; tocando: boolean } | null>(null);
+  const [dx, setDx] = useState(0);
+  const arrasto = useRef<{ x: number; y: number; id: number } | null>(null);
+  const sig = m.tem ? `${m.titulo}|${m.artista}|${m.app}` : "";
+  useEffect(() => { if (fora && (fora.sig !== sig || (!fora.tocando && m.tocando))) setFora(null); }, [sig, m.tocando, fora]);
   if (!ligado || !m.tem) return null;
+  if (fora && fora.sig === sig && (fora.tocando || !m.tocando)) return null;
+  const dispensar = () => setFora({ sig, tocando: !!m.tocando });
+  const gestos = {
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => { if (e.button > 0) return; arrasto.current = { x: e.clientX, y: e.clientY, id: e.pointerId }; },
+    onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
+      const a = arrasto.current; if (!a || e.pointerId !== a.id) return;
+      const ddx = e.clientX - a.x, ddy = e.clientY - a.y;
+      if (Math.abs(ddx) > 12 && Math.abs(ddx) > 1.5 * Math.abs(ddy)) { try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* sem captura */ } setDx(ddx); }
+    },
+    onPointerUp: (e: React.PointerEvent<HTMLElement>) => {
+      const a = arrasto.current; arrasto.current = null;
+      const ddx = a ? e.clientX - a.x : 0;
+      setDx(0);
+      if (Math.abs(ddx) > 72) dispensar();
+    },
+    onPointerCancel: () => { arrasto.current = null; setDx(0); },
+  };
   const cmd = (a: "pausar" | "tocar" | "proxima" | "anterior") => { void motor.musicaComando(a).then(() => window.setTimeout(ler, 250)).catch(() => undefined); };
   return (
-    <section className="player" aria-label="Tocando agora" data-largura={opc.largura} data-alinhar={opc.alinhar}>
+    <section className="player" aria-label="Tocando agora. Arraste para o lado para tirar da tela inicial" data-largura={opc.largura} data-alinhar={opc.alinhar} data-arrastando={dx !== 0}
+      style={dx ? { transform: `translateX(${dx}px)`, opacity: Math.max(0.25, 1 - Math.abs(dx) / 260) } : undefined} {...gestos}>
       {opc.capa && <button type="button" className="player-capa" aria-label={`Abrir ${m.app ?? "o app de música"}`} onClick={() => m.pacote && aoAbrirApp(m.pacote)}>
         {m.capa ? <img src={m.capa} alt="" draggable={false} /> : <Icone nome="nota" tam={26} />}
       </button>}
@@ -34,6 +59,7 @@ export function MiniPlayer({ ligado, aoAbrirApp, opc = { largura: "1/1", alinhar
         {opc.anterior && <button type="button" aria-label="Faixa anterior" onClick={() => cmd("anterior")}><Icone nome="anterior" tam={22} /></button>}
         <button type="button" aria-label={m.tocando ? "Pausar" : "Tocar"} className="player-principal" onClick={() => cmd(m.tocando ? "pausar" : "tocar")}><Icone nome={m.tocando ? "pausar" : "tocar"} tam={22} /></button>
         <button type="button" aria-label="Próxima faixa" onClick={() => cmd("proxima")}><Icone nome="proxima" tam={22} /></button>
+        <button type="button" aria-label="Tirar o player da tela inicial" title="Tirar da tela inicial (volta quando tocar de novo)" onClick={dispensar}><Icone nome="fechar" tam={18} /></button>
       </div>
     </section>
   );

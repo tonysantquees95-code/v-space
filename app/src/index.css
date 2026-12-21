@@ -1197,3 +1197,26 @@ html[data-movimento="reduzido"] *, html[data-movimento="reduzido"] *::before, ht
 .app-cel:active .glifo-adiciona { box-shadow: 0 4px 14px rgb(0 0 0 / .4), 0 0 22px color-mix(in srgb, var(--color-neon) 55%, transparent), 0 1px 0 rgb(255 255 255 / .28) inset; }
 /* o + de nova categoria no trilho segue a mesma identidade (sem tracejado) */
 .trilho-tracejado { border: 1.5px solid color-mix(in srgb, var(--color-neon) 65%, transparent); color: #fff; background: radial-gradient(90% 90% at 30% 22%, color-mix(in srgb, var(--color-neon) 40%, transparent), transparent 62%), linear-gradient(150deg, color-mix(in srgb, var(--color-neon) 28%, #0b1020), color-mix(in srgb, var(--color-magenta) 24%, #0b1020)); box-shadow: 0 6px 16px rgb(0 0 0 / .4), 0 0 12px color-mix(in srgb, var(--color-neon) 30%, transparent); }
+
+/* amostras dos modelos no editor do relógio: cabem inteiras no cartão (mesma escala das cartas do Estúdio) */
+.relogio-modelo { container-type: inline-size; }
+.relogio-modelo .rel-amostra { width: 100%; }
+.relogio-modelo .rel-amostra .hora-num { font-size: min(23px, 27cqw); text-shadow: none; }
+.relogio-modelo .rel-amostra[data-segundos="true"] .hora-num { font-size: min(18px, 21cqw); }
+.relogio-modelo .rel-amostra .hora-num.neon { text-shadow: 0 0 8px var(--rel-dest, var(--color-neon)), 0 0 18px var(--rel-dest, var(--color-neon)); }
+.relogio-modelo .rel-amostra .hora-num.contorno { -webkit-text-stroke-width: 1px; }
+.relogio-modelo .rel-amostra .hora-num.analogico svg, .relogio-modelo .rel-amostra .hora-num.anel svg { width: min(46px, 56cqw); margin: 0; }
+.relogio-modelo .rel-amostra .hora-num.cartoes { font-size: min(14px, 16cqw); gap: .14em; }
+.relogio-modelo .rel-amostra[data-segundos="true"] .hora-num.cartoes { font-size: min(11px, 13cqw); }
+.relogio-modelo .rel-amostra .hora-num.extenso { font-size: min(14px, 16cqw); padding: 0; }
+.relogio-modelo .rel-amostra .hora-num.empilhado { font-size: min(17px, 20cqw); line-height: .92; }
+.relogio-modelo .rel-amostra .rel-led, .relogio-modelo .rel-amostra .rel-pontos { width: min(68px, 86cqw); margin: 0; }
+.relogio-modelo .rel-amostra[data-fonte="Pacifico"] .hora-num { line-height: 1.3; }
+
+/* editor da ilha (segurar a ilha): mesma folha do editor do relógio */
+.ilha-editor-opcoes { display: flex; flex-direction: column; gap: 10px; }
+.ilha-editor-escolhas { display: flex; flex-wrap: wrap; gap: 10px; }
+.ilha-editor-previa { display: flex; justify-content: center; padding: 18px 10px; }
+.ilha-editor-previa .ilha { position: relative; top: auto; left: auto; translate: none; }
+.player { touch-action: pan-y; }
+.player[data-arrastando="true"] { transition: none; }
