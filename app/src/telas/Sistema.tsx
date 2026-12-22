@@ -84,14 +84,14 @@ export function FaixaAtalhos({ banco, widgets, vertical = false }: { banco: Banc
   const anel = 2 * Math.PI * 16;
   return (
     <nav className={vertical ? "atalhos atalhos-v" : "atalhos"} aria-label="Atalhos do aparelho">
-      <button type="button" className="atalho" aria-label={`Bateria ${nivel}%`} onClick={() => void motor.abrirAjuste("bateria")}>
+      {motor.nome === "android" && <button type="button" className="atalho" aria-label={`Bateria ${nivel}%`} onClick={() => void motor.abrirAjuste("bateria")}>
         <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden><circle cx="20" cy="20" r="16" fill="none" stroke="#ffffff33" strokeWidth="3" /><circle cx="20" cy="20" r="16" fill="none" stroke={nivel <= 20 ? "#fb7185" : "var(--color-neon)"} strokeWidth="3" strokeLinecap="round" strokeDasharray={`${(anel * nivel) / 100} ${anel}`} transform="rotate(-90 20 20)" /></svg>
         <span className="atalho-num num">{bat ? nivel : "–"}</span>
-      </button>
+      </button>}
       <button type="button" className="atalho" aria-label={sis?.wifi ? "Wi-Fi conectado, abrir ajustes" : "Wi-Fi desligado, abrir ajustes"} data-off={sis ? !sis.wifi : false} onClick={() => void motor.abrirAjuste("wifi")}><Icone nome="wifi" tam={24} /></button>
-      <button type="button" className="atalho" aria-label={sis?.movel ? "Rede móvel conectada, abrir ajustes" : "Sem rede móvel, abrir ajustes"} data-off={sis ? !sis.movel : false} onClick={() => void motor.abrirAjuste("rede")}><Icone nome="sinal" tam={24} /></button>
+      {motor.nome === "android" && <button type="button" className="atalho" aria-label={sis?.movel ? "Rede móvel conectada, abrir ajustes" : "Sem rede móvel, abrir ajustes"} data-off={sis ? !sis.movel : false} onClick={() => void motor.abrirAjuste("rede")}><Icone nome="sinal" tam={24} /></button>}
       {clima && <div className="atalho atalho-clima" role="img" aria-label={`Temperatura em ${lugar?.cidade ?? ""}: ${clima.temp} graus`}><span className="num">{clima.temp}°</span></div>}
-      <button type="button" className="atalho" aria-label={`Volume ${sis?.volume ?? 0}%, abrir controle`} onClick={() => void motor.mostrarVolume()}><Icone nome="volume" tam={22} /><span className="atalho-num num">{sis?.volume ?? 0}</span></button>
+      {motor.nome === "android" && <button type="button" className="atalho" aria-label={`Volume ${sis?.volume ?? 0}%, abrir controle`} onClick={() => void motor.mostrarVolume()}><Icone nome="volume" tam={22} /><span className="atalho-num num">{sis?.volume ?? 0}</span></button>}
     </nav>
   );
 }

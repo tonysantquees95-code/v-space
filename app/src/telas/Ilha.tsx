@@ -5,6 +5,7 @@ import { FACES, type Visual } from "../visual.ts";
 import { Interruptor, usePressaoLonga } from "../ui";
 import { ocultarExternos } from "./Externos";
 import { tipoNaIlha, veiculo, ILHA_DESENHO } from "../ilha.ts";
+import { corMedia, estadoDaIlha, relogioDoFoco } from "../ganhos.ts";
 import { useAgora } from "./Relogio";
 
 const TRUQUES = ["esquerda", "direita", "cima", "baixo", "sonolento", "surpreso", "vesgo", "pulinho", "girar", "piscadas"] as const;
@@ -113,17 +114,66 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp, aoMudarVisual }: { visu
   const [editando, setEditando] = useState(false);
   const segurarIlha = usePressaoLonga(() => { if (aoMudarVisual) { setAberta(false); setEditando(true); } });
   const [passando, setPassando] = useState<string | null>(null);
+  const estadosNovos = motor.nome !== "android";
+  // Foco de 25 min na ilha: sobrevive ao colapso e a fechar/abrir (fica o fim guardado).
+  const [focoFim, setFocoFim] = useState<number | null>(() => { try { const v = Number(localStorage.getItem("vspace.foco-fim")); return v > Date.now() ? v : null; } catch { return null; } });
+  const [focoAgora, setFocoAgora] = useState(Date.now());
+  useEffect(() => {
+    if (!focoFim) return;
+    const t = window.setInterval(() => setFocoAgora(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [focoFim]);
+  const focoRestante = focoFim ? Math.max(0, (focoFim - focoAgora) / 1000) : 0;
+  const focoAtivo = estadosNovos && !!focoFim && focoRestante > 0;
+  const [alertaVisto, setAlertaVisto] = useState(true);
+  const [focoTerminou, setFocoTerminou] = useState(false);
+  useEffect(() => {
+    if (focoFim && focoRestante <= 0) {
+      setFocoFim(null); setFocoTerminou(true); setAlertaVisto(false);
+      try { localStorage.removeItem("vspace.foco-fim"); } catch { /* sem armazenamento */ }
+    }
+  }, [focoFim, focoRestante]);
+  const alternarFoco = () => {
+    if (focoAtivo) { setFocoFim(null); try { localStorage.removeItem("vspace.foco-fim"); } catch { /* sem armazenamento */ } }
+    else { const fim = Date.now() + 25 * 60_000; setFocoFim(fim); setFocoAgora(Date.now()); try { localStorage.setItem("vspace.foco-fim", String(fim)); } catch { /* sem armazenamento */ } }
+  };
+  // Cor derivada da capa: amostra a imagem e tinge a ilha (ondas, borda e brilho).
+  const [corCapa, setCorCapa] = useState<string | null>(null);
+  const capaAtual = musicaBruta.tem ? musicaBruta.capa : undefined;
+  useEffect(() => {
+    if (!estadosNovos || !capaAtual) { setCorCapa(null); return; }
+    let vivo = true;
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const c = document.createElement("canvas"); c.width = 24; c.height = 24;
+        const x = c.getContext("2d"); if (!x) return;
+        x.drawImage(img, 0, 0, 24, 24);
+        if (vivo) setCorCapa(corMedia(x.getImageData(0, 0, 24, 24).data));
+      } catch { if (vivo) setCorCapa(null); }
+    };
+    img.onerror = () => { if (vivo) setCorCapa(null); };
+    img.src = capaAtual;
+    return () => { vivo = false; };
+  }, [capaAtual, estadosNovos]);
+  // Alerta não visto: recado que chegou e a ilha ainda não foi aberta depois dele fica aceso.
+  useEffect(() => { if (passando && !aberta) setAlertaVisto(false); }, [passando, aberta]);
+  useEffect(() => { if (aberta) { setAlertaVisto(true); setFocoTerminou(false); } }, [aberta]);
   const [respondendo, setRespondendo] = useState<string | null>(null);
   const [rascunho, setRascunho] = useState("");
   const [retorno, setRetorno] = useState("");
   const vistos = useRef<Set<string> | null>(null);
   const y0 = useRef<number | null>(null);
   const arrastou = useRef(false);
+  const geracao = useRef(0);
   const ler = useCallback(() => {
+    const g = ++geracao.current;
     void motor.musicaPermitida().then((p) => {
+      if (g !== geracao.current) return;
       setLiberada(p);
       if (!p) { setAvisosTodos([]); setMusica({ tem: false }); return; }
       if (visual.avisos) void motor.avisos().then((l) => {
+        if (g !== geracao.current) return;
         const lista = l.filter((a) => tipoNaIlha(a));
         const marca = (a: AvisoDoAparelho) => `${a.id}|${a.titulo}|${a.texto}`;
         const recados = lista.filter((a) => tipoNaIlha(a) === "aviso");
@@ -132,7 +182,7 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp, aoMudarVisual }: { visu
         setAvisosTodos(lista.slice(0, 20));
         if (novo) setPassando(novo.id);
       }); else setAvisosTodos([]);
-      if (musicaLigada) void motor.musica().then(setMusica); else setMusica({ tem: false });
+      if (musicaLigada) void motor.musica().then((m) => { if (g === geracao.current) setMusica(m); }); else setMusica({ tem: false });
     });
   }, [visual.avisos, musicaLigada]);
   useEffect(() => {
@@ -148,6 +198,7 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp, aoMudarVisual }: { visu
     return () => window.clearTimeout(t);
   }, [passando]);
   useEffect(() => { if (!aberta) { setRespondendo(null); setRascunho(""); setRetorno(""); } }, [aberta]);
+  useEffect(() => { const f = () => setAberta(false); window.addEventListener("vspace-fechar-ilha", f); return () => window.removeEventListener("vspace-fechar-ilha", f); }, []);
 
   const sigMusica = musicaBruta.tem ? `${musicaBruta.titulo}|${musicaBruta.artista}|${musicaBruta.app}` : "";
   // jogada para o lado tocando, só volta com outra faixa; jogada pausada, volta também quando voltar a tocar
@@ -175,9 +226,12 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp, aoMudarVisual }: { visu
     if (a.responder === "caixa") { setRespondendo(a.id); setRascunho(""); }
     else if (a.responder === "app") { setAberta(false); void motor.abrirResposta(a.id).then((ok) => { if (!ok) aoAbrirApp(a.pacote); }); }
   };
+  const enviando = useRef(false);
   const enviar = (id: string) => {
-    const t = rascunho.trim(); if (!t) return;
+    const t = rascunho.trim(); if (!t || enviando.current) return;
+    enviando.current = true;
     void motor.responderAviso(id, t).then((ok) => {
+      enviando.current = false;
       if (ok) { setRespondendo(null); setRascunho(""); setRetorno("Resposta enviada."); window.setTimeout(ler, 600); }
       else setRetorno("Não consegui enviar. Abra o app.");
     });
@@ -213,15 +267,17 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp, aoMudarVisual }: { visu
       <button type="button" aria-label="Próxima faixa" onClick={() => comando("proxima")}><Icone nome="proxima" tam={tam} /></button>
     </>
   );
-  const estado = recado ? "recado" : carro ? "corrida" : tocando ? "musica" : parada ? "parada" : "andamento";
+  const estadoBase = recado ? "recado" : carro ? "corrida" : tocando ? "musica" : parada ? "parada" : "andamento";
+  const estadoNovo = estadoDaIlha({ recado: !!recado, andamento: !!andamento && !recado, musica: tocando, foco: focoAtivo, naoVistos: alertaVisto ? 0 : recados.length + (focoTerminou ? 1 : 0) });
+  const estado = estadosNovos && !carro ? (estadoNovo === "repouso" ? "parada" : estadoNovo) : estadoBase;
 
   return (
     <>
       {aberta && <button type="button" className="ilha-fora" aria-label="Fechar a ilha" onClick={() => setAberta(false)} />}
-      <section className={`ilha ${visual.forma === "Notch" ? "notch" : ""} ${aberta ? "aberta" : ""}`} data-estado={estado} aria-label="Ilha" style={varsDaIlha}>
+      <section className={`ilha ${visual.forma === "Notch" ? "notch" : ""} ${aberta ? "aberta" : ""}`} data-estado={estado} aria-label="Ilha" style={corCapa && tocando ? { ...varsDaIlha, "--ilha-cor": corCapa } as React.CSSProperties : varsDaIlha}>
         <div className="ilha-barra" {...puxar(principal)}>
           <button type="button" className="ilha-topo" data-parada={parada}
-            aria-label={parada ? (recados.length ? `Ilha, ${recados.length} não lidas. Segure para personalizar a ilha` : "Ilha, nada acontecendo. Segure para personalizar a ilha") : "Ilha. Segure para personalizar a ilha"} aria-expanded={aberta}
+            aria-label={`Ilha: ${focoAtivo ? `foco, faltam ${relogioDoFoco(focoRestante)}` : texto || (recados.length ? `${recados.length} não lidas` : "nada acontecendo")}. Enter abre; segure para personalizar`} aria-expanded={aberta}
             onPointerDown={segurarIlha.onPointerDown} onPointerMove={segurarIlha.onPointerMove} onPointerUp={segurarIlha.onPointerUp} onPointerLeave={segurarIlha.onPointerLeave} onPointerCancel={segurarIlha.onPointerCancel} onContextMenu={segurarIlha.onContextMenu}
             onClick={() => {
               if (segurarIlha.foiLongo()) return;
@@ -231,6 +287,8 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp, aoMudarVisual }: { visu
             <Rosto face={visual.face} viva={!!(musica.tem && musica.tocando)} livre={parada && !aberta} />
             {tocando && <span className="ilha-texto ilha-faixa"><b>{texto}</b><small>{musica.artista || musica.app}</small></span>}
             {!parada && !tocando && <span className="ilha-texto">{texto}</span>}
+            {focoAtivo && !principal && <span className="ilha-texto ilha-foco"><b>Foco</b><small className="num">{relogioDoFoco(focoRestante)}</small></span>}
+            {focoTerminou && parada && <span className="ilha-texto ilha-foco"><b>Foco terminou</b><small>25 minutos completos</small></span>}
             {!tocando && (!parada || visual.face === "Nenhum") && <span className="ilha-fim num">{agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>}
             {!aberta && !recado && recados.length > 0 && <span className="ilha-conta num">{recados.length}</span>}
             {carro && <Carrinho tipo={carro} />}
@@ -270,8 +328,17 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp, aoMudarVisual }: { visu
                 </div>
               );
             })}
+            {estadosNovos && (
+              <div className="ilha-item ilha-foco-item">
+                <span className="ilha-txt"><b>{focoAtivo ? `Foco · ${relogioDoFoco(focoRestante)}` : "Foco de 25 minutos"}</b><small>{focoAtivo ? "A contagem fica na ilha, mesmo fechada." : "Um toque e a ilha guarda o tempo para você."}</small></span>
+                <button type="button" className="ilha-foco-botao" onClick={alternarFoco}>{focoAtivo ? "Parar" : "Começar"}</button>
+              </div>
+            )}
             {retorno && <p className="ilha-vazia" role="status">{retorno}</p>}
-            {!liberada && <button type="button" className="ilha-item ilha-liberar" onClick={() => void motor.pedirMusica()}>Liberar o acesso às notificações</button>}
+            {!liberada && (motor.nome === "desktop"
+              ? <p className="ilha-vazia">No computador, a ilha mostra o foco e o relógio. Música e notificações do sistema chegam numa próxima versão.</p>
+              : <button type="button" className="ilha-item ilha-liberar" onClick={() => void motor.pedirMusica()}>Liberar o acesso às notificações</button>)}
+            {aoMudarVisual && <button type="button" className="ilha-item ilha-liberar" onClick={() => { setAberta(false); setEditando(true); }}>Personalizar a ilha</button>}
             {liberada && !avisos.length && !musica.tem && <p className="ilha-vazia">Nada acontecendo agora.</p>}
           </div>
         )}
@@ -330,10 +397,10 @@ function EditorIlha({ visual, aoMudar, aoFechar }: { visual: Visual; aoMudar: (v
         <section className="relogio-editor-secao">
           <h3>Opções</h3>
           <div className="ilha-editor-opcoes">
-            {opcao("Ilha por cima dos outros apps", "Aparece em outros apps quando há música, corrida, entrega ou mensagem nova.", visual.ilhaFora, (ilhaFora) => { mudar({ ilhaFora }); if (ilhaFora) void motor.sobreporPermitido().then((ok) => { if (!ok) void motor.pedirSobrepor(); }); })}
-            {opcao("Barra de notificações preta", "Pinta a barra de cima de preto e encaixa a ilha nela, como no recorte da câmera.", visual.barraPreta, (barraPreta) => mudar({ barraPreta }))}
-            {opcao("Notificações na ilha", "Corridas e entregas ficam fixas. Mensagens, e-mail e banco passam e a ilha volta.", visual.avisos, (avisos) => mudar({ avisos }))}
-            {opcao("Esconder o conteúdo", "Mostra só o nome do app.", visual.sigilo, (sigilo) => mudar({ sigilo }))}
+            {motor.nome === "android" && opcao("Ilha por cima dos outros apps", "Aparece em outros apps quando há música, corrida, entrega ou mensagem nova.", visual.ilhaFora, (ilhaFora) => { mudar({ ilhaFora }); if (ilhaFora) void motor.sobreporPermitido().then((ok) => { if (!ok) void motor.pedirSobrepor(); }); })}
+            {motor.nome === "android" && opcao("Barra de notificações preta", "Pinta a barra de cima de preto e encaixa a ilha nela, como no recorte da câmera.", visual.barraPreta, (barraPreta) => mudar({ barraPreta }))}
+            {motor.nome === "android" && opcao("Notificações na ilha", "Corridas e entregas ficam fixas. Mensagens, e-mail e banco passam e a ilha volta.", visual.avisos, (avisos) => mudar({ avisos }))}
+            {motor.nome === "android" && opcao("Esconder o conteúdo", "Mostra só o nome do app.", visual.sigilo, (sigilo) => mudar({ sigilo }))}
           </div>
         </section>
       </div>

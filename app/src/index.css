@@ -1220,3 +1220,123 @@ html[data-movimento="reduzido"] *, html[data-movimento="reduzido"] *::before, ht
 .ilha-editor-previa .ilha { position: relative; top: auto; left: auto; translate: none; }
 .player { touch-action: pan-y; }
 .player[data-arrastando="true"] { transition: none; }
+
+/* desktop (Windows/Linux): tela de início em tela cheia, com saída e pastas sempre à vista */
+.desktop-barra { position: fixed; top: 14px; z-index: 55; display: flex; gap: 8px; }
+.desktop-barra.esq { left: 14px; }
+.desktop-barra.dir { right: 14px; }
+.desktop-botao { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--color-borda, #ffffff2a); background: #0b1020cc; color: #fff; font-size: 14px; font-weight: 600; backdrop-filter: blur(10px); cursor: pointer; }
+.desktop-botao:hover, .desktop-botao:focus-visible { border-color: var(--color-neon, #22d3ee); outline: none; }
+.desktop-menu { position: fixed; top: 66px; left: 14px; z-index: 56; min-width: 240px; padding: 10px; border-radius: 18px; background: #0b1020f2; border: 1px solid var(--color-borda, #ffffff2a); box-shadow: 0 18px 50px #000b; display: flex; flex-direction: column; gap: 4px; }
+.desktop-menu button { min-height: 44px; text-align: left; padding: 0 14px; border-radius: 12px; border: 0; background: transparent; color: #fff; font-size: 15px; cursor: pointer; }
+.desktop-menu button:hover, .desktop-menu button:focus-visible { background: #ffffff14; outline: none; }
+.desktop-menu .titulo { padding: 6px 14px 2px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .65; }
+
+/* janela grande (desktop): a tela inicial respira — favoritos no fluxo, não colados embaixo */
+@media (min-width: 1100px) {
+  .cat-corpo { padding: 76px 96px 32px 32px; }
+  .cat-baixo { margin-top: 28px; width: min(1120px, 100%); margin-inline: auto; }
+  .cat-grade { gap: 22px 10px; }
+  .cat-secao, .cat-cabeca { text-align: left; }
+}
+
+/* ganhos rápidos desktop (2026-12-21): Orbit radial, ilha com estados, portais e perfis */
+.orbe-fatias { position: absolute; inset: 0; pointer-events: none; }
+.orbe-fatias .fatia { fill: #ffffff0d; stroke: color-mix(in srgb, var(--color-neon, #7c5cff) 35%, transparent); stroke-width: 1.5; transition: fill .12s ease; }
+.orbe-fatias .fatia.destaque { fill: color-mix(in srgb, var(--color-neon, #7c5cff) 38%, transparent); }
+.orbe[data-radial="true"] .orbe-item { background: #121a2ed9; backdrop-filter: blur(8px); }
+.orbe-item.destaque { background: color-mix(in srgb, var(--color-neon, #7c5cff) 55%, #121a2e); border-color: #fff; transform: translate(-50%, -50%) scale(1.12); }
+.orbe-numero { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 999px; background: var(--color-neon, #7c5cff); color: #050408; font-size: 11px; font-weight: 800; font-style: normal; display: grid; place-items: center; }
+.orbe-dica { position: absolute; transform: translate(-50%, -50%); max-width: min(92vw, 520px); text-align: center; color: #fff; font-size: 13px; font-weight: 600; background: #0b1020cc; border: 1px solid #ffffff2a; border-radius: 999px; padding: 8px 16px; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ilha[data-estado="alerta"] { box-shadow: 0 0 0 2px #fbbf24, 0 10px 30px #0008; }
+.ilha[data-estado="foco"] { box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-neon, #22d3ee) 80%, transparent), 0 10px 30px #0008; }
+.ilha[data-estado="musica"] { box-shadow: 0 0 0 2px var(--ilha-cor, transparent), 0 10px 30px #0008; }
+.ilha[data-estado="musica"] .onda { background: var(--ilha-cor, var(--color-neon)); }
+.ilha-foco { display: flex; flex-direction: column; line-height: 1.25; }
+.ilha-foco small { font-size: var(--ilha-faixa-artista, 12px); opacity: .85; }
+.ilha-foco-botao { flex: none; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--ilha-acao-fundo, #ffffff1f); font-weight: 700; }
+.portais { width: 100%; }
+.portais-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 4px 0 18px; }
+.portal { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 96px; padding: 14px; border-radius: 20px; border: 1px solid #ffffff2a; background: #0b1020b8; color: #fff; text-align: left; backdrop-filter: blur(10px); cursor: pointer; }
+.portal:hover, .portal:focus-visible { border-color: var(--color-neon, #22d3ee); outline: none; }
+.portal-icone { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: color-mix(in srgb, var(--color-neon, #22d3ee) 22%, transparent); color: var(--color-neon, #22d3ee); }
+.portal-nome { font-weight: 700; font-size: 15px; }
+.portal small { opacity: .65; font-size: 12px; }
+.recentes-prateleira { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 18px; }
+.recente-chip { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 14px 6px 8px; border-radius: 999px; border: 1px solid #ffffff2a; background: #0b1020b8; color: #fff; font-weight: 600; cursor: pointer; }
+.recente-chip:hover, .recente-chip:focus-visible { border-color: var(--color-neon, #22d3ee); outline: none; }
+.recente-chip .glifo { width: 34px; height: 34px; }
+.desktop-menu button strong { display: block; }
+.desktop-menu button small { display: block; opacity: .65; font-size: 12.5px; margin-top: 1px; }
+.ilha-item .ilha-foco-botao { width: auto; height: 44px; padding: 0 18px; }
+.ilha-foco-item .ilha-txt { flex: 1; min-width: 0; padding: 8px 10px; }
+
+/* ===== auditoria desktop 2026-12-21: composição, foco, desempenho ===== */
+/* foco visível de verdade nos elementos novos (outline:none anulava o global) */
+.desktop-botao:focus-visible, .desktop-menu button:focus-visible, .portal:focus-visible, .recente-chip:focus-visible {
+  outline: 3px solid var(--color-neon, #22d3ee); outline-offset: 2px;
+}
+/* pílulas do topo não flutuam sobre janelas abertas */
+body:has([role="dialog"]) .desktop-barra, body:has([role="dialog"]) .desktop-menu { visibility: hidden; }
+.desktop-barra { z-index: 40; } .desktop-menu { z-index: 41; }
+.desktop-menu[data-menu="ajustes"] { left: 104px; }
+.desktop-menu[data-menu="perfis"] { left: 272px; }
+/* desempenho: fundo quase opaco não precisa de blur de tela cheia atrás de animação */
+.gaveta, .busca { backdrop-filter: none; }
+/* com janela aberta, a tela inicial atrás para de animar */
+body:has([role="dialog"]) .inicio * { animation-play-state: paused !important; }
+/* botão Parar/Começar da ilha nunca corta */
+.ilha-item > button.ilha-foco-botao { width: auto; flex: none; white-space: nowrap; }
+.ilha-controles button, .ilha-item > button:not(.ilha-txt) { min-width: 44px; min-height: 44px; }
+
+@media (min-width: 1100px) {
+  /* coluna respira e distribui: favoritos ANTES de pastas/recentes (nada some abaixo da dobra) */
+  .cat-corpo { padding: 72px 88px 24px 40px; }
+  .cat-baixo { display: flex; flex-direction: column; width: min(1180px, 100%); }
+  .cat-baixo > .cat-secao { order: 1; }
+  .cat-baixo > .cat-grade { order: 2; }
+  .cat-baixo > .portais { order: 3; }
+  .cat-baixo > .recentes { order: 4; }
+  .cat-baixo > .cat-vazio { order: 2; }
+  .cat-rolagem { scrollbar-width: thin; scrollbar-color: #ffffff33 transparent; }
+  /* grade com células que cabem o nome (sem truncar em 1920) */
+  .cat-grade { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 18px 12px; }
+  .cat-grade .glifo { width: 64px; height: 64px; }
+  .app-rotulo { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.2; }
+  /* portais compactos, uma fileira, sem órfão gigante */
+  .portais-grade { grid-template-columns: repeat(7, 1fr); gap: 10px; margin-bottom: 8px; }
+  .portal { min-height: 76px; padding: 12px; border-radius: 16px; backdrop-filter: none; background: #0b1020d9; }
+  .portal-icone { width: 36px; height: 36px; border-radius: 11px; }
+  .portal small { display: none; }
+  .recente-chip { backdrop-filter: none; background: #0b1020d9; }
+  /* widgets ocupam a largura da coluna, não 480px à esquerda */
+  .widgets-area { max-width: none; }
+  /* relógio com presença sem empurrar tudo para baixo */
+  .hora-grande { margin-top: 2vh; }
+  /* hover de mouse em tudo que clica */
+  .app-cel:hover .glifo, .trilho-item:hover, .portal:hover, .recente-chip:hover, .desktop-botao:hover { transform: translateY(-1px); }
+  .app-cel, .trilho-item, .portal, .recente-chip, .desktop-botao { transition: transform .14s ease, border-color .14s ease, background .14s ease; }
+  /* Estúdio desktop: prévia 16:9 à direita em vez de sumir */
+  .editor { flex-direction: row; }
+  .editor-previa { display: grid; flex: 1.1; }
+}
+@media (min-width: 1100px) and (max-height: 820px) {
+  /* 1366×768: tudo cabe sem rolar — relógio menor, respiros menores */
+  .cat-corpo { padding-top: 64px; }
+  .hora-num { font-size: clamp(56px, 9vh, 84px) !important; }
+  .cat-baixo { margin-top: 12px; }
+  .cat-secao { margin: 14px 0 8px; }
+  .portal { min-height: 64px; padding: 10px 12px; }
+  .cat-grade .glifo { width: 56px; height: 56px; }
+  .lado .trilho { max-height: calc(100dvh - 150px); overflow-y: auto; scrollbar-width: none; }
+}
+@media (max-width: 760px) {
+  /* janela estreita/demonstração: a barra do computador desce e não cobre a ilha */
+  .desktop-barra { top: auto; bottom: 8px; }
+  .desktop-barra.esq { left: 8px; } .desktop-barra.dir { right: 8px; display: none; }
+  .desktop-botao { padding: 0 10px; font-size: 12.5px; min-height: 40px; }
+  .desktop-menu { top: auto; bottom: 56px; left: 8px !important; max-width: calc(100vw - 16px); }
+}
+@media (min-width: 1100px) {
+  .widgets-area { grid-template-columns: repeat(auto-fit, minmax(240px, 420px)); justify-content: start; padding-left: 0; padding-right: 0; }
+}

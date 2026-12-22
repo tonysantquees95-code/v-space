@@ -17,9 +17,10 @@ export interface EventosExternos { longo: (id: number) => void; rolar: (dy: numb
 /** Resultado da conferência de um widget externo: ok, religado com número novo, precisa da permissão/configuração, ou o app sumiu. */
 export interface ResultadoExterno { estado: "ok" | "religado" | "precisa-permissao" | "precisa-configurar" | "ausente"; appId?: number }
 import { motorDemo } from "./demo";
+import { criarDesktop, ehDesktop } from "./desktop";
 
 export interface Motor {
-  nome: "demo" | "android";
+  nome: "demo" | "android" | "desktop";
   apps(): Promise<AppInfo[]>;
   abrir(pacote: string): Promise<void>;
   detalhes(pacote: string): Promise<void>;
@@ -229,4 +230,4 @@ function criarAndroid(): Motor {
   };
 }
 
-export const motor: Motor = Capacitor.isNativePlatform() ? criarAndroid() : motorDemo;
+export const motor: Motor = Capacitor.isNativePlatform() ? criarAndroid() : ehDesktop() ? criarDesktop() : motorDemo;

@@ -155,8 +155,9 @@ function Paleta({ valor, cores, aoEscolher, rotulo }: { valor: string; cores: st
 function Previa({ banco, porPacote, papel, aoVoltar }: { banco: Banco; porPacote: Map<string, AppInfo>; papel: string | null; aoVoltar: () => void }) {
   const caixa = useRef<HTMLDivElement>(null);
   const [k, setK] = useState(0.4);
+  const paisagem = typeof window !== "undefined" && window.innerWidth >= 1100;
   const proporcao = Math.min(2.2, Math.max(1.6, (typeof window === "undefined" ? 2 : window.innerHeight / Math.max(1, window.innerWidth))));
-  const L = 360, A = Math.round(L * proporcao);
+  const L = paisagem ? 960 : 360, A = paisagem ? 540 : Math.round(L * proporcao);
   useLayoutEffect(() => {
     const el = caixa.current; if (!el) return;
     const medir = () => { const h = el.clientHeight, l = el.clientWidth; if (h > 0 && l > 0) setK(Math.min(h / A, l / L)); };

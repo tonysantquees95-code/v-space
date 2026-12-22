@@ -1,0 +1,12 @@
+[package]
+name = "v-space-desktop"
+version = "1.0.0"
+edition = "2021"
+description = "V-Space: tela de início para Windows e Linux"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }

@@ -20,6 +20,8 @@ import { aparelhoLocal, guardarSessao, sair as sairDaConta, sessaoGuardada, type
 import { descarregarBanco, guardarBanco, guardarBancoDebounced, lerBanco } from "./armazem";
 import { aplicarTema } from "./tema";
 import { motor } from "./motor";
+import { abrirPastaDesktop, ajustesDesktop, janelaDesktop, pastasDesktop, type PastaDesktop } from "./desktop";
+import { aplicarPerfil, PERFIS_DESKTOP, type PerfilDesktop } from "./ganhos.ts";
 import { guardarApps, lerApps } from "./appsGuardados";
 import { Icone } from "./icones";
 import { novasDesde, lerVisto, NOVIDADES, ultimoId } from "./novidades";
@@ -38,6 +40,71 @@ import { ocultarExternos } from "./telas/Externos";
 import { motor as motorApp } from "./motor";
 
 interface MenuAberto { pacote: string; origem: Origem; pastaId?: string }
+
+// Desktop (Windows/Linux): tela de início em tela cheia SEM prender a pessoa —
+// botões sempre visíveis para pastas/ajustes e para sair/minimizar (Esc e F11 também).
+const PASTAS_DEMO: PastaDesktop[] = [
+  { id: "inicio", nome: "Início" }, { id: "documentos", nome: "Documentos" }, { id: "downloads", nome: "Downloads" },
+  { id: "imagens", nome: "Imagens" }, { id: "musica", nome: "Música" }, { id: "videos", nome: "Vídeos" }, { id: "area-de-trabalho", nome: "Área de trabalho" },
+];
+function BarraDesktop({ avisar, pastas, aoPerfil, aoDesfazerPerfil, podeDesfazer }: { avisar: (m: string) => void; pastas: PastaDesktop[]; aoPerfil: (p: PerfilDesktop) => void; aoDesfazerPerfil?: () => void; podeDesfazer?: boolean }) {
+  const [menu, setMenu] = useState<null | "pastas" | "ajustes" | "perfis">(null);
+  const demo = motor.nome === "demo";
+  const janela = (acao: "minimizar" | "alternar-tela-cheia") => {
+    if (demo) { avisar(`(demonstração) ${acao === "minimizar" ? "minimizaria a janela" : "alternaria a tela cheia"}`); return; }
+    void janelaDesktop(acao).catch(() => avisar("Não consegui mexer na janela."));
+  };
+  useEffect(() => {
+    const t = (e: KeyboardEvent) => {
+      const alvo = e.target as HTMLElement | null;
+      const digitando = !!alvo?.closest?.("input, textarea, [contenteditable]");
+      if (e.key === "F11" && !e.ctrlKey && !e.altKey && !e.metaKey && !digitando) { e.preventDefault(); janela("alternar-tela-cheia"); }
+      else if (e.key === "Escape") {
+        if (menu) { setMenu(null); document.querySelector<HTMLElement>(`[data-desktop-menu="${menu}"]`)?.focus(); }
+        else if (document.querySelector(".ilha.aberta")) window.dispatchEvent(new CustomEvent("vspace-fechar-ilha"));
+        else if (!document.querySelector("[role=dialog]")) janela("minimizar");
+      }
+    };
+    const fora = (e: PointerEvent) => { if (menu && !(e.target as Element).closest?.(".desktop-barra, .desktop-menu")) setMenu(null); };
+    window.addEventListener("keydown", t); window.addEventListener("pointerdown", fora);
+    return () => { window.removeEventListener("keydown", t); window.removeEventListener("pointerdown", fora); };
+  }, [menu, demo]);
+  if (motor.nome === "android") return null;
+  const ajustes: [string, string][] = [["sistema", "Configurações do sistema"], ["wifi", "Wi-Fi e rede"], ["bateria", "Energia e bateria"], ["inicio", "Tela inicial e área de trabalho"]];
+  return (
+    <>
+      <div className="desktop-barra esq">
+        <button type="button" className="desktop-botao" data-desktop-menu="pastas" aria-haspopup="menu" aria-expanded={menu === "pastas"} onClick={() => setMenu(menu === "pastas" ? null : "pastas")}>Pastas</button>
+        <button type="button" className="desktop-botao" data-desktop-menu="ajustes" aria-haspopup="menu" aria-expanded={menu === "ajustes"} onClick={() => setMenu(menu === "ajustes" ? null : "ajustes")}>Ajustes do sistema</button>
+        <button type="button" className="desktop-botao" data-desktop-menu="perfis" aria-haspopup="menu" aria-expanded={menu === "perfis"} onClick={() => setMenu(menu === "perfis" ? null : "perfis")}>Perfis</button>
+      </div>
+      <div className="desktop-barra dir">
+        <button type="button" className="desktop-botao" onClick={() => janela("alternar-tela-cheia")}>Tela cheia (F11)</button>
+        <button type="button" className="desktop-botao" onClick={() => janela("minimizar")}>Minimizar (Esc)</button>
+      </div>
+      {menu === "pastas" && (
+        <div className="desktop-menu" role="menu" aria-label="Pastas">
+          <span className="titulo">Abrir pasta</span>
+          {pastas.length === 0 && <button type="button" disabled>Nenhuma pasta encontrada</button>}
+          {pastas.map((p) => <button key={p.id} type="button" role="menuitem" onClick={() => { setMenu(null); if (demo) avisar(`(demonstração) abriria a pasta ${p.nome}`); else void abrirPastaDesktop(p.id).catch(() => avisar("Não consegui abrir essa pasta.")); }}>{p.nome}</button>)}
+        </div>
+      )}
+      {menu === "perfis" && (
+        <div className="desktop-menu" data-menu="perfis" role="menu" aria-label="Perfis">
+          <span className="titulo">Setup inteiro em um clique</span>
+          {PERFIS_DESKTOP.map((p) => <button key={p.id} type="button" role="menuitem" onClick={() => { setMenu(null); aoPerfil(p); }}><strong>{p.nome}</strong><small>{p.texto}</small></button>)}
+          {podeDesfazer && <button type="button" role="menuitem" onClick={() => { setMenu(null); aoDesfazerPerfil?.(); }}><strong>Desfazer perfil</strong><small>Volta ao visual de antes</small></button>}
+        </div>
+      )}
+      {menu === "ajustes" && (
+        <div className="desktop-menu" data-menu="ajustes" role="menu" aria-label="Ajustes do sistema">
+          <span className="titulo">Abrir no sistema</span>
+          {ajustes.map(([id, nome]) => <button key={id} type="button" role="menuitem" onClick={() => { setMenu(null); if (demo) avisar(`(demonstração) abriria: ${nome}`); else void ajustesDesktop(id).catch(() => avisar("Não consegui abrir os ajustes do sistema.")); }}>{nome}</button>)}
+        </div>
+      )}
+    </>
+  );
+}
 
 export default function App() {
   const primeira = useRef(lerBanco() === null);
@@ -60,6 +127,12 @@ export default function App() {
   const [sessao, setSessao] = useState<Sessao | null>(() => sessaoGuardada());
   const [pedirConta, setPedirConta] = useState(false);
   const [busca, setBusca] = useState(false);
+  const [pastasPc, setPastasPc] = useState<PastaDesktop[]>(() => (motor.nome === "demo" ? PASTAS_DEMO : []));
+  useEffect(() => { if (motor.nome === "desktop") void pastasDesktop().then(setPastasPc).catch(() => setPastasPc([])); }, []);
+  const abrirPastaPc = useCallback((id: string) => {
+    if (motor.nome === "demo") { falar(`(demonstração) abriria a pasta ${pastasPc.find((p) => p.id === id)?.nome ?? id}`); return; }
+    void abrirPastaDesktop(id).catch(() => falar("Não consegui abrir essa pasta."));
+  }, [pastasPc]);
   useEffect(() => { const f = () => setBusca(true); window.addEventListener("vspace-busca", f); return () => window.removeEventListener("vspace-busca", f); }, []);
   const [papel, setPapel] = useState<string | null>(() => lerPapel());
   const [pastaAberta, setPastaAberta] = useState<string | null>(null);
@@ -147,7 +220,9 @@ export default function App() {
       guardarApps(lista);
       setBanco((b) => {
         const instalados = new Set(lista.map((a) => a.pacote));
-        if (primeira.current) { primeira.current = false; return layoutInicial(lista, b); }
+        if (primeira.current) { primeira.current = false; const ini = layoutInicial(lista, b);
+          // desktop: tela grande pede mais favoritos de cara (programas reais do sistema)
+          return motor.nome === "desktop" ? { ...ini, favoritos: lista.slice(0, 12).map((a) => a.pacote) } : ini; }
         const r = reconciliar(b, instalados);
         // quem já usava o V-Space antes das categorias começa com o dock e os apps da primeira página como favoritos (uma vez só)
         try {
@@ -161,6 +236,12 @@ export default function App() {
     } catch { falar("Não consegui ler a lista de apps."); }
   }, [falar]);
   useEffect(() => { void carregar(); return motor.aoMudarApps(() => { void carregar(); }); }, [carregar]);
+  useEffect(() => {
+    if (motor.nome !== "desktop") return;
+    const voltar = () => { if (!document.hidden) void carregar(); };
+    window.addEventListener("focus", voltar); document.addEventListener("visibilitychange", voltar);
+    return () => { window.removeEventListener("focus", voltar); document.removeEventListener("visibilitychange", voltar); };
+  }, [carregar]);
 
   const porPacote = useMemo(() => new Map(apps.map((a) => [a.pacote, a])), [apps]);
   const visiveis = useMemo(() => apps.filter((a) => !banco.ocultos.includes(a.pacote)), [apps, banco.ocultos]);
@@ -168,8 +249,7 @@ export default function App() {
 
   const abrir = useCallback((pacote: string) => {
     setGaveta(null); setPastaAberta(null); setBusca(false);
-    guardarAppRecente(pacote);
-    void motor.abrir(pacote).catch(() => falar(`Não consegui abrir ${porPacote.get(pacote)?.nome ?? "o app"}.`));
+    void motor.abrir(pacote).then(() => guardarAppRecente(pacote)).catch(() => falar(`Não consegui abrir ${porPacote.get(pacote)?.nome ?? "o app"}.`));
   }, [falar, porPacote]);
 
   // botão Voltar do Android: fecha o que estiver aberto; na tela inicial não faz nada (um launcher nunca "sai")
@@ -193,6 +273,7 @@ export default function App() {
   const [seguro, setSeguro] = useState(false);
   const [notifLigado, setNotifLigado] = useState<boolean | null>(null);
   const abrirSeguro = useCallback(async () => {
+    if (motor.nome === "desktop") { falar("O Espaço seguro é só do Android por enquanto — no computador ele ainda não confirma quem é você."); return; }
     const ok = await motor.autenticar();
     if (!ok) { falar("Não consegui confirmar que é você."); return; }
     setEstudio(false); setGaveta(null); setBusca(false); setMenu(null); setPastaAberta(null);
@@ -271,8 +352,8 @@ export default function App() {
     }).catch(() => undefined);
   }, [assinaturaExternos]);
   const fecharTopo = useCallback(() => {
-    if (orbe) setOrbe(null); else if (seguro) setSeguro(false); else if (busca) setBusca(false); else if (pedirConta) setPedirConta(false); else if (organizar) setOrganizar(false); else if (novaCat) setNovaCat(false); else if (mover) setMover(null); else if (addCat) setAddCat(null); else if (favoritosAberto) setFavoritosAberto(false); else if (criarPastaAberto) setCriarPastaAberto(false); else if (nova) setNova(null); else if (menuVazio) setMenuVazio(false); else if (menu) setMenu(null); else if (agrupar) setAgrupar(null); else if (rever) setRever(null); else if (pastaAberta) setPastaAberta(null); else if (estudio) setEstudio(false); else if (gaveta) setGaveta(null);
-  }, [orbe, seguro, menu, agrupar, rever, pastaAberta, estudio, gaveta, organizar, novaCat, mover, addCat, favoritosAberto, criarPastaAberto, nova, menuVazio]);
+    if (orbe) setOrbe(null); else if (seguro) setSeguro(false); else if (menu) setMenu(null); else if (pedirConta) setPedirConta(false); else if (busca) setBusca(false); else if (organizar) setOrganizar(false); else if (novaCat) setNovaCat(false); else if (mover) setMover(null); else if (addCat) setAddCat(null); else if (favoritosAberto) setFavoritosAberto(false); else if (criarPastaAberto) setCriarPastaAberto(false); else if (nova) setNova(null); else if (menuVazio) setMenuVazio(false); else if (agrupar) setAgrupar(null); else if (rever) setRever(null); else if (pastaAberta) setPastaAberta(null); else if (estudio) setEstudio(false); else if (gaveta) setGaveta(null);
+  }, [orbe, seguro, menu, busca, pedirConta, agrupar, rever, pastaAberta, estudio, gaveta, organizar, novaCat, mover, addCat, favoritosAberto, criarPastaAberto, nova, menuVazio]);
   const topo = useRef(fecharTopo); topo.current = fecharTopo;
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
@@ -294,9 +375,28 @@ export default function App() {
   useEffect(() => iniciarPollingSelos({ ler: () => motor.selos(), ligado: banco.tema.selos, pausado: seguro }), [banco.tema.selos, seguro]);
 
   // (todos os hooks ficam ACIMA dos retornos abaixo: senão o React derruba a tela ao fechar a apresentação/novidades)
-  if (apresentar) return <Apresentacao aoConcluir={() => setApresentar(false)} />;
+  const antesDoPerfil = useRef<{ banco: Banco; papel: string | null } | null>(null);
+  const [podeDesfazerPerfil, setPodeDesfazerPerfil] = useState(false);
+  const aoPerfil = (perfil: PerfilDesktop) => {
+    antesDoPerfil.current = { banco: bancoRef.current, papel };
+    setPodeDesfazerPerfil(true);
+    const pronto = PRONTOS.find((x) => x.id === perfil.papelId);
+    const url = pronto ? desenharPronto(pronto) : null;
+    const papelOk = url ? guardarPapel(url) : false;
+    if (papelOk && url) setPapel(url);
+    mudar((b) => { const r = aplicarPerfil(b, perfil); return papelOk ? r : { ...r, tema: { ...r.tema, fundo: b.tema.fundo } }; });
+    falar(papelOk ? `Perfil ${perfil.nome} aplicado. Dá para desfazer em Perfis.` : `Perfil ${perfil.nome} aplicado, mas o papel de parede não coube no armazenamento.`);
+  };
+  const desfazerPerfil = () => {
+    const a = antesDoPerfil.current; if (!a) return;
+    setBanco(a.banco);
+    if (a.papel && guardarPapel(a.papel)) setPapel(a.papel);
+    antesDoPerfil.current = null; setPodeDesfazerPerfil(false);
+    falar("Visual de antes do perfil restaurado.");
+  };
+  if (apresentar) return <><Apresentacao aoConcluir={() => setApresentar(false)} /><BarraDesktop avisar={falar} pastas={pastasPc} aoPerfil={aoPerfil} /></>;
   // Vetorial ID não bloqueia a home: a conta é pedida só onde faz falta (Organizar com IA) e no Estúdio › Conta.
-  if (novidades.length) return <Novidades itens={novidades} aoFechar={() => setNovidades([])} />;
+  if (novidades.length) return <><Novidades itens={novidades} aoFechar={() => setNovidades([])} /><BarraDesktop avisar={falar} pastas={pastasPc} aoPerfil={aoPerfil} /></>;
 
   if (permissoes) return <div className="fixed inset-0 z-50 flex flex-col bg-fundo"><div className="mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col px-5 pb-4 pt-[max(1.5rem,env(safe-area-inset-top))]"><Permissoes aoContinuar={() => { marcarPermissoesVistas(); setPermissoes(false); }} /></div></div>;
 
@@ -341,7 +441,8 @@ export default function App() {
       <Inicio banco={banco} aoMudarWidgets={(ws) => mudar((b) => ({ ...b, widgets: ws }))} aoMudarVisual={(visual) => mudar((b) => ({ ...b, visual }))} porPacote={porPacote} aoAbrirApp={abrir} aoMenuApp={(pacote, origem) => { marcarDicaVista("segurar"); setMenu({ pacote, origem }); }} aoAbrirPasta={setPastaAberta}
         aoGesto={(a) => gestoRef.current(a)} aoGaveta={(abrirBusca) => (abrirBusca ? setBusca(true) : setGaveta({ busca: false }))} aoEstudio={() => setEstudio("visual")} aoMenuVazio={(ponto) => { marcarDicaVista("orbe"); if (banco.orbe.ligado) setOrbe(ponto); else setMenuVazio(true); }} papel={papel}
         aoMenuFavorito={(pacote) => { marcarDicaVista("segurar"); setMenu({ pacote, origem: "favorito" }); }} aoMenuCategoria={(pacote) => { marcarDicaVista("segurar"); setMenu({ pacote, origem: "categoria" }); }}
-        aoAdicionarFavorito={() => setFavoritosAberto(true)} aoAdicionarNaCategoria={setAddCat} aoOrganizar={() => setOrganizar(true)} aoNovaCategoria={() => setNovaCat(true)} />
+        aoAdicionarFavorito={() => setFavoritosAberto(true)} aoAdicionarNaCategoria={setAddCat} aoOrganizar={() => setOrganizar(true)} aoNovaCategoria={() => setNovaCat(true)}
+        pastasPc={motor.nome === "android" ? [] : pastasPc} aoAbrirPastaPc={abrirPastaPc} />
 
       {orbe && <Orbe x={orbe.x} y={orbe.y} modelo={banco.orbe.modelo} atalhos={banco.orbe.atalhos} aoFechar={() => setOrbe(null)} aoEscolher={(a) => { setOrbe(null); doOrbe(a); }} />}
 
@@ -354,7 +455,10 @@ export default function App() {
       {organizar && <Organizar banco={banco} apps={apps} token={sessao?.token ?? ""} aoPedirConta={() => { setOrganizar(false); setPedirConta(true); }} aoMudar={mudar} aoFechar={() => setOrganizar(false)} />}
       {busca && <Busca apps={visiveis} aoFechar={() => setBusca(false)} aoAbrirApp={abrir} aoMenu={(pacote) => { marcarDicaVista("segurar"); setMenu({ pacote, origem: "gaveta" }); }}
         aoAjuste={(destino) => { setBusca(false); if (destino === "@organizar") setOrganizar(true); else { setGaveta(null); setEstudio(destino as AbaEstudio); } }}
-        aoWeb={(url) => { setBusca(false); void motor.abrirUrl(url).catch(() => falar("Não consegui abrir o navegador.")); }} />}
+        aoWeb={(url) => { setBusca(false); void motor.abrirUrl(url).catch(() => falar("Não consegui abrir o navegador.")); }}
+        pastas={motor.nome === "android" ? [] : pastasPc.map((p) => ({ id: p.id, nome: p.nome, chaves: `pasta ${p.nome.toLowerCase()}` }))}
+        aoPasta={motor.nome === "android" ? undefined : (id) => { setBusca(false); abrirPastaPc(id); }}
+        aoAjusteSistema={motor.nome === "android" ? undefined : (id) => { setBusca(false); if (motor.nome === "demo") falar("(demonstração) abriria os ajustes do sistema"); else void ajustesDesktop(id).catch(() => falar("Não consegui abrir os ajustes do sistema.")); }} />}
       {pedirConta && <Conta aparelho={aparelhoLocal()} motivo="Entre com o Vetorial ID para usar a inteligência artificial." aoEntrar={(s) => { guardarSessao(s); setSessao(s); setPedirConta(false); setOrganizar(true); }} aoFechar={() => setPedirConta(false)} />}
 
       {menuVazio && <MenuVazio papel={papel} bloqueado={banco.bloqueado} oculto={banco.menuOculto} aoAtalhos={() => setEstudio("config/atalhos")} aoTemas={() => setEstudio("temas")} aoPersonalizar={() => setEstudio("config/menu")} aoFechar={() => setMenuVazio(false)} aoUsarPronto={usarPronto} aoPapel={() => setEstudio("papel")} aoWidgets={() => setEstudio("widgets")} aoApps={() => setGaveta({ busca: false })}
@@ -396,6 +500,7 @@ export default function App() {
       {cadeado !== null && <div className={`cadeado-anim ${banco.tema.animBloqueio === "cadeado" ? (cadeado ? "fecha" : "abre") : banco.tema.animBloqueio}`} role="status" aria-label={cadeado ? "Layout bloqueado" : "Layout liberado"}><Icone nome="cadeado" tam={40} /><span>{cadeado ? "Layout bloqueado" : "Layout liberado"}</span></div>}
 
       {aviso && <div className="aviso-toast" role="status">{aviso}</div>}
+      <BarraDesktop avisar={falar} pastas={pastasPc} aoPerfil={aoPerfil} aoDesfazerPerfil={desfazerPerfil} podeDesfazer={podeDesfazerPerfil} />
     </>
   );
 }

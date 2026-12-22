@@ -3,3 +3,7 @@ dist
 /app/android
 *.apk
 app/teste-visual/fotos/
+
+# desktop (Tauri)
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
