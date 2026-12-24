@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { ajustarWidget, alturaDosWidgets, editarWidget, COLUNAS_WIDGET, estiloDoWidget, ESTILOS_WIDGET, moverWidget, NOMES_ESTILO_WIDGET, NOMES_WIDGET, type EstiloWidget, type Retangulo, type TipoWidget, type Widget } from "../dados.ts";
 import { Icone } from "../icones";
 import { CorpoExtra, CorpoVivo, EXEMPLO, definirLugar } from "./WidgetsExtra";
-import { ExternoCorpo } from "./Externos";
+import { ExternoCorpo, ocultarExternos } from "./Externos";
 import { usePressaoLonga } from "../ui";
 import { motor } from "../motor";
 import { assinarRelogio } from "../selos";
@@ -293,6 +293,13 @@ export function AreaWidgets({ widgets, bloqueado, aoMudar }: { widgets: Widget[]
   const selecionar = (id: string) => { setSel(id); setModo("mover"); setVista("raiz"); setCaixaPos(null); };
   const fechar = () => { setSel(null); setModo("mover"); setVista("raiz"); setCaixaPos(null); };
   useEffect(() => { if (sel && !widgets.some((w) => w.id === sel)) fechar(); }, [widgets, sel]);
+  // editando/movendo widget: a tela inicial desliga o gesto de abrir apps (arrastar para cima é mover, não swipe)
+  // e, com a folha de edição aberta, os widgets reais de outros apps somem (são desenhados por cima da web)
+  useEffect(() => {
+    if (sel) document.documentElement.dataset.editandoWidget = "1"; else delete document.documentElement.dataset.editandoWidget;
+    ocultarExternos(!!sel && modo === "editar", "editor-widget");
+    return () => { delete document.documentElement.dataset.editandoWidget; ocultarExternos(false, "editor-widget"); };
+  }, [sel, modo]);
   useEffect(() => { if (bloqueado) fechar(); }, [bloqueado]);
   // segurar um widget real (desenhado pelo Android) seleciona ele do mesmo jeito, no lugar
   useEffect(() => {

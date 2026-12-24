@@ -13,7 +13,7 @@ export function Glifo({ app, selo = false }: { app: AppInfo; selo?: boolean }) {
   const imagem = proprio ?? app.icone;
   return (
     <span className="glifo" aria-hidden>
-      {imagem ? <img src={imagem} alt="" draggable={false} /> : <span className="glifo-letra">{app.nome.charAt(0).toUpperCase()}</span>}
+      {imagem ? <img src={imagem} alt="" draggable={false} decoding="async" /> : <span className="glifo-letra">{app.nome.charAt(0).toUpperCase()}</span>}
       {selo && n > 0 && <span className="selo">{textoDoSelo(n)}</span>}
       {novo && <span className="selo-novo" />}
     </span>
@@ -35,7 +35,7 @@ export function PastaCel({ pasta, apps, rotulo, aoAbrir }: { pasta: Pasta; apps:
   return (
     <button type="button" onClick={aoAbrir} className="app-cel" aria-label={`Pasta ${pasta.nome}`}>
       <span className="glifo glifo-pasta" aria-hidden>
-        {apps.slice(0, 4).map((a) => <span key={a.pacote} className="mini">{a.icone ? <img src={a.icone} alt="" draggable={false} /> : null}</span>)}
+        {apps.slice(0, 4).map((a) => <span key={a.pacote} className="mini">{a.icone ? <img src={a.icone} alt="" draggable={false} decoding="async" /> : null}</span>)}
       </span>
       {rotulo && <span className="app-rotulo">{pasta.nome}</span>}
     </button>

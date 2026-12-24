@@ -16,11 +16,11 @@ let fimEventos: (() => void) | null = null;
 let releitura = 0;
 let sujo = true;
 let ultimoQuadro = 0;
-const marcarSujo = () => { sujo = true; };
+const marcarSujo = () => { sujo = true; agendar(); };
 
 /** Várias janelas podem pedir para esconder ao mesmo tempo (camadas do app, editor do relógio, editor da ilha):
  * cada uma usa a sua chave e o widget real só volta quando todas soltarem. */
-export function ocultarExternos(valor: boolean, chave = "app") { if (valor) ocultosPor.add(chave); else ocultosPor.delete(chave); }
+export function ocultarExternos(valor: boolean, chave = "app") { if (valor) ocultosPor.add(chave); else ocultosPor.delete(chave); sujo = true; agendar(); }
 
 const rolavel = (el: HTMLElement): boolean => { const s = getComputedStyle(el).overflowY; return (s === "auto" || s === "scroll") && el.scrollHeight > el.clientHeight + 1; };
 function rolador(el: HTMLElement | null): HTMLElement | null { for (let p = el?.parentElement ?? null; p; p = p.parentElement) if (rolavel(p)) return p; return null; }
@@ -40,9 +40,16 @@ function visivel(el: HTMLElement): DOMRect | null {
   return x2 - x1 >= 2 && y2 - y1 >= 2 ? new DOMRect(x1, y1, x2 - x1, y2 - y1) : null;
 }
 
+let timerQuadro = 0;
+/** Sem widget mudando, nada de rAF a 60 fps: acorda no máximo a cada 500 ms (e na hora quando algo marca sujo). */
+function agendar() {
+  if (!registro.size || laco || timerQuadro) return;
+  if (sujo) laco = requestAnimationFrame(quadro);
+  else timerQuadro = window.setTimeout(() => { timerQuadro = 0; laco = requestAnimationFrame(quadro); }, 500);
+}
 function quadro(agora = 0) {
-  laco = requestAnimationFrame(quadro);
-  if (!sujo && agora - ultimoQuadro < 500) return;
+  laco = 0;
+  if (!sujo && agora - ultimoQuadro < 500) { agendar(); return; }
   sujo = false; ultimoQuadro = agora;
   const itens: ItemExterno[] = [];
   if (!ocultosPor.size && !document.hidden) {
@@ -51,7 +58,7 @@ function quadro(agora = 0) {
       if (!el) continue;
       const art = el.closest("article");
       // arrastando: o widget real sai e fica a reserva; só selecionado, ele continua visível (o toque atravessa para as alças)
-      if (art && art.getAttribute("data-movendo") === "true") continue;
+      if (art && (art.getAttribute("data-movendo") === "true" || art.getAttribute("data-editando") === "true")) continue; // movendo ou com o editor aberto, o widget real sai: quem manda é a folha de edição
       const ed = art?.getAttribute("data-selecionado") === "true";
       const r = el.getBoundingClientRect(), v = visivel(el);
       if (!v) continue;
@@ -60,32 +67,36 @@ function quadro(agora = 0) {
     }
   }
   const chave = JSON.stringify(itens);
-  if (chave === ultimo) return;
-  ultimo = chave;
-  void motor.mostrarExternos(itens).then((e) => window.dispatchEvent(new CustomEvent("vspace-externo-estado", { detail: e })));
+  if (chave !== ultimo) {
+    ultimo = chave;
+    void motor.mostrarExternos(itens).then((e) => window.dispatchEvent(new CustomEvent("vspace-externo-estado", { detail: e })));
+  }
+  agendar();
 }
 
+const marcarSujoArrastando = (e: PointerEvent) => { if (e.buttons) marcarSujo(); };
 function ligar() {
-  if (laco) return;
+  if (laco || timerQuadro) { agendar(); return; }
   ultimo = "";
-  laco = requestAnimationFrame(quadro);
+  sujo = true; agendar();
   // o Android só diz que não conseguiu desenhar depois de um tempo: pergunta de novo a cada 2 s
   releitura = window.setInterval(() => { ultimo = ""; sujo = true; }, 2000);
   window.addEventListener("scroll", marcarSujo, true);
   window.addEventListener("resize", marcarSujo);
-  window.addEventListener("pointermove", marcarSujo, true);
+  window.addEventListener("pointermove", marcarSujoArrastando, true);
   fimEventos = motor.aoEventoExterno({
     longo: (id) => window.dispatchEvent(new CustomEvent("vspace-widget-longo", { detail: id })),
     rolar: (dy) => { const el = [...registro.values()].flatMap((v) => [...v]).find((e) => e.isConnected); const r = rolador(el ?? null); if (r) r.scrollTop += dy; },
   });
 }
 function desligar() {
-  if (!laco || registro.size) return;
+  if (registro.size) return;
   cancelAnimationFrame(laco); laco = 0;
+  window.clearTimeout(timerQuadro); timerQuadro = 0;
   clearInterval(releitura);
   window.removeEventListener("scroll", marcarSujo, true);
   window.removeEventListener("resize", marcarSujo);
-  window.removeEventListener("pointermove", marcarSujo, true);
+  window.removeEventListener("pointermove", marcarSujoArrastando, true);
   fimEventos?.(); fimEventos = null;
   ultimo = "[]";
   void motor.mostrarExternos([]);

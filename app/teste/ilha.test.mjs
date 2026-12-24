@@ -15,6 +15,7 @@ test("ilha: corrida, entrega e rota ficam; propaganda não entra", () => {
   assert.equal(tipoNaIlha(a("br.com.brainweb.ifood", "Seu pedido saiu para entrega")), "andamento");
   assert.equal(tipoNaIlha(a("br.com.brainweb.ifood", "Cupom de 20% hoje")), null);
   assert.equal(tipoNaIlha(a("com.app99.passenger", "Sua corrida", { fixo: true })), "andamento");
+  assert.equal(tipoNaIlha(a("com.ubercab", "Encontre seu motorista · placa ABC1D23")), "andamento");
   assert.equal(tipoNaIlha(a("com.google.android.apps.maps", "Vire à direita", { categoria: "navigation", fixo: true })), "andamento");
   assert.equal(tipoNaIlha(a("com.qualquer.app", "Olá")), null);
   assert.equal(veiculo(a("com.ubercab", "")), "carro");
@@ -101,4 +102,18 @@ test("ilha sem Marvin: nenhuma integração sobrou no código", () => {
       assert.ok(!/marvin/i.test(texto), `${nome} ainda fala do Marvin`);
     }
   }
+});
+
+test("ilha por cima de outros apps é só espiada passageira (Toni, 2026-12-24)", () => {
+  assert.ok(JAVA.includes("espiadaChave") && JAVA.includes("espiadaAte"), "flutuante sem espiada passageira");
+  assert.ok(JAVA.includes("ultimoAndamentoAte"), "flutuante sem histerese do andamento");
+});
+
+test("editar widget: externo some, gesto de apps desliga e loop não gira a 60 fps", () => {
+  const ler = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+  assert.ok(ler("../src/telas/Widgets.tsx").includes('ocultarExternos(!!sel && modo === "editar", "editor-widget")'));
+  assert.ok(ler("../src/telas/Widgets.tsx").includes("editandoWidget"));
+  assert.ok(ler("../src/telas/Inicio.tsx").includes('".widgets-area,'));
+  assert.ok(ler("../src/telas/Externos.tsx").includes('data-editando") === "true"'));
+  assert.ok(!ler("../src/telas/Externos.tsx").includes("laco = requestAnimationFrame(quadro);\n  if (!sujo"));
 });
