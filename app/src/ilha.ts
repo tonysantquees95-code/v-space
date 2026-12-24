@@ -8,7 +8,7 @@ const CORRIDA_ENTREGA = new Set([
 ]);
 const LOJAS = new Set(["com.mercadolibre", "com.shopee.br", "com.amazon.mShop.android.shopping", "br.com.correios.preatendimento", "com.alibaba.aliexpresshd"]);
 const ROTA_E_TEMPO = new Set(["com.google.android.apps.maps", "com.waze", "com.google.android.deskclock"]);
-const EM_ANDAMENTO = /a caminho|chega(ndo|r[aá]|u)?\b|saiu para|sa[ií]u para|entrega|motorista|entregador|pedido|preparando|corrida|viagem|\bmin\b/i;
+const EM_ANDAMENTO = /a caminho|chega(ndo|r[aá]|u)?\b|saiu para|sa[ií]u para|entrega|motorista|entregador|pedido|preparando|corrida|viagem|embarque|encontre|placa|destino|\bmin\b|\bkm\b/i;
 
 // mensagem, e-mail e banco pelo nome do app, para quando o app não diz a categoria
 const RECADOS = new Set([

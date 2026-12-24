@@ -118,6 +118,14 @@ final class IlhaFlutuante {
     private boolean musicaForaTocando = false;
     private String ultimaMusica = null; // faixa que a ilha mostrou: pausada, ela fica (igual à home)
     private String chaveAtual = null; // notificação que está desenhada agora
+    private StatusBarNotification ultimoAndamento = null; // histerese: segura a corrida/entrega no vão entre republicações
+    private long ultimoAndamentoAte = 0;
+    private String chaveDesenho = ""; // desenho sem o texto: mudança só de texto não reconstrói a janela na hora
+    private long desenhadoEm = 0;
+    // decisão do Toni (2026-12-24): ilha fixa só na tela inicial. Por cima de outros apps ela só
+    // espiada quando chega notificação/atividade nova, mostra e some — nada de sobreposição fixa.
+    private String espiadaChave = null;
+    private long espiadaAte = 0;
     private View corpoAtual = null; // painel aberto desenhado agora (a caixa de resposta entra no lugar dele)
 
     IlhaFlutuante(Context c) {
@@ -155,7 +163,7 @@ final class IlhaFlutuante {
         String p = s.getPackageName();
         if (!VIAGENS.contains(p) && !ENTREGAS.contains(p)) return false;
         String t = (n.extras.getCharSequence(Notification.EXTRA_TITLE) + " " + n.extras.getCharSequence(Notification.EXTRA_TEXT)).toLowerCase();
-        return fixo || t.matches("(?s).*(a caminho|chegando|chegou|chega |saiu para|entrega|motorista|entregador|preparando|corrida|viagem| min).*");
+        return fixo || t.matches("(?s).*(a caminho|chegando|chegou|chega |saiu para|entrega|motorista|entregador|preparando|corrida|viagem|embarque|encontre|placa|destino| min| km).*");
     }
 
     private Set<String> chavesAtivas() {
@@ -212,6 +220,11 @@ final class IlhaFlutuante {
             && c.getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE;
         if (!podeAparecer) { recado = null; tirarAnimado(); return; }
 
+        // histerese: Uber/entrega republica a notificação a cada atualização; se a leitura pegar o vão,
+        // a ilha segura o último andamento por 20 s em vez de sumir e voltar piscando
+        if (andamento != null) { ultimoAndamento = andamento; ultimoAndamentoAte = System.currentTimeMillis() + 20000; }
+        else if (ultimoAndamento != null && System.currentTimeMillis() < ultimoAndamentoAte && !ocultos.contains(ultimoAndamento.getKey())) andamento = ultimoAndamento;
+        else ultimoAndamento = null;
         if (novo != null && !respondendo) { recado = novo.getKey(); recadoAte = System.currentTimeMillis() + PASSAGEM; comBotoes = false; }
         if (recado != null && !respondendo && !comBotoes && System.currentTimeMillis() > recadoAte) recado = null;
         if (respondendo) return; // não redesenha enquanto a pessoa digita
@@ -219,11 +232,16 @@ final class IlhaFlutuante {
         String desenho = p.getString("forma", "Notch") + "|" + p.getString("face", "Olhinhos") + "|" + p.getBoolean("barraPreta", true);
         StatusBarNotification s = recado == null ? null : MusicaListener.achar(recado);
         if (s == null) { recado = null; comBotoes = false; s = andamento; }
+        MediaController mc = s == null ? sessao() : null;
+        // espiada passageira: chave nova (notificação/atividade/faixa que chegou) mostra por PASSAGEM
+        // e some; atualização de texto da mesma atividade (ETA) não reabre nem mantém a sobreposição.
+        // Painel aberto pela pessoa fica até ela fechar.
+        String chaveEspiada = s != null ? "a|" + s.getKey() : mc != null ? "m|" + assinaturaDe(mc) : null;
+        if (chaveEspiada == null) { espiadaChave = null; tirarAnimado(); return; }
+        if (!chaveEspiada.equals(espiadaChave)) { espiadaChave = chaveEspiada; espiadaAte = System.currentTimeMillis() + PASSAGEM; }
+        if (!comBotoes && !musicaAberta && System.currentTimeMillis() > espiadaAte) { tirarAnimado(); return; }
         if (s != null) desenharAviso(s, p, desenho, recado != null, conta);
-        else {
-            MediaController mc = sessao();
-            if (mc != null) desenharMusica(mc, p, desenho); else tirarAnimado();
-        }
+        else desenharMusica(mc, p, desenho);
     }
 
     // ---- desenho (o mesmo da home: ver ILHA_DESENHO) ----
@@ -485,6 +503,11 @@ final class IlhaFlutuante {
         boolean corrida = !ehRecado && (VIAGENS.contains(s.getPackageName()) || ENTREGAS.contains(s.getPackageName()));
         String assinatura = "a|" + desenho + "|" + s.getKey() + "|" + titulo + "|" + resto + "|" + comBotoes + "|" + conta + "|" + sigilo + "|" + (System.currentTimeMillis() / 60000);
         if (assinatura.equals(desenhado)) return;
+        // só o texto mudou (ETA da corrida atualizando): não derruba e recria a janela a cada ciclo —
+        // espera 10 s para redesenhar, senão a ilha fica indo e voltando
+        String chave = "a|" + desenho + "|" + s.getKey() + "|" + comBotoes + "|" + conta + "|" + sigilo;
+        if (chave.equals(chaveDesenho) && System.currentTimeMillis() - desenhadoEm < 10000) return;
+        chaveDesenho = chave; desenhadoEm = System.currentTimeMillis();
 
         LinearLayout coluna = coluna();
         LinearLayout topo = linha();
@@ -705,7 +728,7 @@ final class IlhaFlutuante {
             .withEndAction(() -> { try { janelas.removeView(v); } catch (Exception ignora) { } }).start();
     }
 
-    private void fechar() { recado = null; comBotoes = false; respondendo = false; musicaAberta = false; tirarAnimado(); }
+    private void fechar() { recado = null; comBotoes = false; respondendo = false; musicaAberta = false; espiadaAte = 0; tirarAnimado(); }
 
     private void mostrar(View conteudo, String assinatura, SharedPreferences p, int larguraDp, int margemDp, Runnable aoTocar) {
         final boolean jaEstava = ilha != null;
@@ -748,6 +771,7 @@ final class IlhaFlutuante {
         lp.y = barraPreta ? 0 : dp(ILHA_TOPO);
         janelas.addView(ilha, lp);
         desenhado = assinatura;
+        if (!assinatura.startsWith("a|")) { chaveDesenho = ""; desenhadoEm = System.currentTimeMillis(); }
         if (!jaEstava) {
             // sai de dentro da barra de notificações: começa acima da tela e desce
             final View nova = ilha;

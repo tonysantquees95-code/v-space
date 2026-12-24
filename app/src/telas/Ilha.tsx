@@ -179,10 +179,14 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp, aoMudarVisual }: { visu
         const recados = lista.filter((a) => tipoNaIlha(a) === "aviso");
         const novo = vistos.current && recados.find((a) => !vistos.current!.has(marca(a)));
         vistos.current = new Set(recados.map(marca));
-        setAvisosTodos(lista.slice(0, 20));
+        setAvisosTodos((antes) => {
+          const nova = lista.slice(0, 20);
+          const chave = (l: AvisoDoAparelho[]) => l.map((a) => `${a.id}|${a.titulo}|${a.texto}`).join("\n");
+          return chave(antes) === chave(nova) ? antes : nova; // mesma leitura: sem re-render (era parte do piscar)
+        });
         if (novo) setPassando(novo.id);
       }); else setAvisosTodos([]);
-      if (musicaLigada) void motor.musica().then((m) => { if (g === geracao.current) setMusica(m); }); else setMusica({ tem: false });
+      if (musicaLigada) void motor.musica().then((m) => { if (g === geracao.current) setMusica((antes) => (antes.tem === m.tem && antes.titulo === m.titulo && antes.artista === m.artista && antes.tocando === m.tocando && antes.capa === m.capa ? antes : m)); }); else setMusica({ tem: false });
     });
   }, [visual.avisos, musicaLigada]);
   useEffect(() => {
@@ -208,7 +212,13 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp, aoMudarVisual }: { visu
   useEffect(() => { if (musicaFora && (musicaFora.sig !== sigMusica || (!musicaFora.tocando && musicaBruta.tocando))) setMusicaFora(null); }, [sigMusica, musicaBruta.tocando, musicaFora]);
   useEffect(() => { setOcultos((o) => o.filter((id) => avisosTodos.some((a) => a.id === id))); }, [avisosTodos]);
   const recado = avisos.find((a) => a.id === passando);
-  const andamento = avisos.find((a) => tipoNaIlha(a) === "andamento");
+  // histerese da corrida/entrega: o app republica a notificação a cada atualização e a leitura pode
+  // pegar o vão (ou um texto que não classifica) — a ilha segura o andamento por 20 s em vez de piscar
+  // para os olhinhos e voltar. Só some de vez quando o vão passa da graça ou a pessoa joga para o lado.
+  const andamentoLido = avisos.find((a) => tipoNaIlha(a) === "andamento");
+  const ultimoAndamento = useRef<{ aviso: AvisoDoAparelho; ate: number } | null>(null);
+  if (andamentoLido) ultimoAndamento.current = { aviso: andamentoLido, ate: Date.now() + 20_000 };
+  const andamento = andamentoLido ?? (ultimoAndamento.current && Date.now() < ultimoAndamento.current.ate && !ocultos.includes(ultimoAndamento.current.aviso.id) ? ultimoAndamento.current.aviso : undefined);
   const recados = avisos.filter((a) => tipoNaIlha(a) === "aviso");
   const principal = recado ?? andamento;
   const tocando = !principal && musica.tem;
@@ -397,7 +407,7 @@ function EditorIlha({ visual, aoMudar, aoFechar }: { visual: Visual; aoMudar: (v
         <section className="relogio-editor-secao">
           <h3>Opções</h3>
           <div className="ilha-editor-opcoes">
-            {motor.nome === "android" && opcao("Ilha por cima dos outros apps", "Aparece em outros apps quando há música, corrida, entrega ou mensagem nova.", visual.ilhaFora, (ilhaFora) => { mudar({ ilhaFora }); if (ilhaFora) void motor.sobreporPermitido().then((ok) => { if (!ok) void motor.pedirSobrepor(); }); })}
+            {motor.nome === "android" && opcao("Ilha por cima dos outros apps", "Só aparece quando chega notificação ou atividade nova, mostra e some. Fixa, só na tela inicial.", visual.ilhaFora, (ilhaFora) => { mudar({ ilhaFora }); if (ilhaFora) void motor.sobreporPermitido().then((ok) => { if (!ok) void motor.pedirSobrepor(); }); })}
             {motor.nome === "android" && opcao("Barra de notificações preta", "Pinta a barra de cima de preto e encaixa a ilha nela, como no recorte da câmera.", visual.barraPreta, (barraPreta) => mudar({ barraPreta }))}
             {motor.nome === "android" && opcao("Notificações na ilha", "Corridas e entregas ficam fixas. Mensagens, e-mail e banco passam e a ilha volta.", visual.avisos, (avisos) => mudar({ avisos }))}
             {motor.nome === "android" && opcao("Esconder o conteúdo", "Mostra só o nome do app.", visual.sigilo, (sigilo) => mudar({ sigilo }))}

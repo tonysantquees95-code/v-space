@@ -361,8 +361,8 @@ export function Inicio(props: Props) {
   const escurecimento = escurecimentoDoPapel(luminanciaPapel, t.escuro, banco.acessibilidade.escurecerPapelClaro, banco.acessibilidade.contraste === "alto");
 
   return (
-    <div className="inicio" data-ilha={v.ilha} style={v.cena ? ({ "--color-neon": COR_DA_CENA[v.cena] } as React.CSSProperties) : undefined} onTouchStart={(e) => { const c = e.touches[0]!; const r = (e.target as Element).closest?.(".cat-rolagem, .cat-corpo"); toque.current = (e.target as Element).closest?.(".relogio-editor-fundo, .widget-mover-caixa, .widget-acoes") || (r && r.scrollHeight > r.clientHeight + 4) ? null : { x: c.clientX, y: c.clientY }; }}
-      onTouchEnd={(e) => { const i = toque.current; toque.current = null; if (!i) return; const c = e.changedTouches[0]!; const dx = c.clientX - i.x, dy = c.clientY - i.y; if (dy < -70 && Math.abs(dx) < 60 && banco.gesto !== "nada") { marcarDicaVista("cima"); aoGaveta(banco.gesto === "pesquisa"); }
+    <div className="inicio" data-ilha={v.ilha} style={v.cena ? ({ "--color-neon": COR_DA_CENA[v.cena] } as React.CSSProperties) : undefined} onTouchStart={(e) => { const c = e.touches[0]!; const r = (e.target as Element).closest?.(".cat-rolagem, .cat-corpo"); toque.current = document.documentElement.dataset.editandoWidget || (e.target as Element).closest?.(".widgets-area, .relogio-editor-fundo, .widget-mover-caixa, .widget-acoes") || (r && r.scrollHeight > r.clientHeight + 4) ? null : { x: c.clientX, y: c.clientY }; }}
+      onTouchEnd={(e) => { const i = toque.current; toque.current = null; if (!i || document.documentElement.dataset.editandoWidget) return; const c = e.changedTouches[0]!; const dx = c.clientX - i.x, dy = c.clientY - i.y; if (dy < -70 && Math.abs(dx) < 60 && banco.gesto !== "nada") { marcarDicaVista("cima"); aoGaveta(banco.gesto === "pesquisa"); }
         else if (dy > 90 && Math.abs(dx) < 60) aoGesto?.(banco.gestos.baixo);
         else if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && !(e.target as Element).closest?.("button,a,input,textarea,.widget,[role=button],.cat-corpo")) {
           const agora = Date.now(); const u = toqueDuplo.current;
