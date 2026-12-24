@@ -39,7 +39,7 @@ html[data-botoes="contorno"] .btn-primario:hover { background: color-mix(in srgb
 .pagina { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; container-type: size; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), minmax(0, 1fr)); padding: 4px 8px; --lado: min(calc(var(--icone-tam, 56) * 1px), calc(100cqw / var(--cols) * 0.72), calc(100cqh / var(--rows) * 0.56)); }
 .cel { display: grid; place-items: center; min-width: 0; min-height: 0; pointer-events: none; }
 .cel > * { pointer-events: auto; }
-.app-cel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 100%; max-height: 100%; min-width: 0; padding: 2px; }
+.app-cel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 100%; height: 100%; max-height: 100%; min-width: 0; min-height: 0; overflow: hidden; padding: 2px; }
 .app-cel:active .glifo, .app-linha:active .glifo, .dock-cel:active .glifo { transform: scale(0.92); }
 .glifo { width: var(--lado, calc(var(--icone-tam, 56) * 1px)); height: var(--lado, calc(var(--icone-tam, 56) * 1px)); flex: none; display: grid; place-items: center; border-radius: var(--icone-raio, 30%); overflow: hidden; transition: transform .12s; }
 html[data-forma="original"] .glifo { overflow: visible; }
@@ -50,7 +50,7 @@ html[data-forma="original"] .glifo { overflow: visible; }
 .mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .glifo-gaveta { background: #ffffff1a; border: 1px solid #ffffff22; box-sizing: border-box; }
 .app-rotulo { max-width: 100%; font-size: 12px; line-height: 1.15; color: #fff; text-align: center; text-shadow: 0 1px 3px #000a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@container (max-height: 260px) { .app-rotulo { display: none; } }
+@container (max-height: 360px) { .pagina .app-rotulo { display: none; } }
 .pontos { flex: none; display: flex; justify-content: center; gap: 0; }
 .ponto { display: grid; place-items: center; width: 28px; height: 28px; }
 .ponto span { display: block; width: 7px; height: 7px; border-radius: 99px; background: #ffffff59; transition: all .2s; }
@@ -256,7 +256,7 @@ html[data-pasta="contorno"] .glifo-pasta { background: transparent; border: 2px 
 .player-botoes { flex: none; display: flex; align-items: center; }
 .player-botoes button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 999px; color: inherit; }
 .player-botoes .player-principal { background: color-mix(in srgb, var(--color-neon) 30%, transparent); border: 1px solid var(--color-neon); }
-@media (max-width: 400px) { .player { flex-wrap: wrap; } .player-texto { flex: 1 1 calc(100% - 64px); } .player-botoes { flex: 1 1 100%; justify-content: space-around; } }
+@media (max-width: 400px) { .player { gap: 6px; margin-inline: 12px; padding: 6px 8px; } .player-capa { display: none; } .player-botoes button { width: 40px; height: 40px; } }
 
 /* Folhas (janelas de baixo): sobem junto com o teclado e rolam por dentro, para o campo e o botão Salvar nunca ficarem escondidos */
 /* folha (opções do app etc.) fica acima da pesquisa (z-50): segurar um app na pesquisa mostra as opções */
@@ -1284,8 +1284,11 @@ body:has([role="dialog"]) .desktop-barra, body:has([role="dialog"]) .desktop-men
 .desktop-menu[data-menu="perfis"] { left: 272px; }
 /* desempenho: fundo quase opaco não precisa de blur de tela cheia atrás de animação */
 .gaveta, .busca { backdrop-filter: none; }
-/* com janela aberta, a tela inicial atrás para de animar */
+/* com janela aberta, a tela inicial atrás para de animar — mas a própria janela
+   (editor do relógio/ilha/widget, dentro da .inicio) anima até o fim: pausada no
+   primeiro quadro ela ficava 26px para baixo, semitransparente e fora da tela */
 body:has([role="dialog"]) .inicio * { animation-play-state: paused !important; }
+body:has([role="dialog"]) .inicio [role="dialog"], body:has([role="dialog"]) .inicio [role="dialog"] * { animation-play-state: running !important; }
 /* botão Parar/Começar da ilha nunca corta */
 .ilha-item > button.ilha-foco-botao { width: auto; flex: none; white-space: nowrap; }
 .ilha-controles button, .ilha-item > button:not(.ilha-txt) { min-width: 44px; min-height: 44px; }
@@ -1310,34 +1313,46 @@ body:has([role="dialog"]) .inicio * { animation-play-state: paused !important; }
   .portal-icone { width: 36px; height: 36px; border-radius: 11px; }
   .portal small { display: none; }
   .recente-chip { backdrop-filter: none; background: #0b1020d9; }
-  /* widgets ocupam a largura da coluna, não 480px à esquerda */
-  .widgets-area { max-width: none; }
+  /* widgets ficam na grade de 4 colunas com altura fixa (30rem): esticar a área
+     ou virar auto-fit quebra a posição/tamanho de cada widget */
   /* relógio com presença sem empurrar tudo para baixo */
   .hora-grande { margin-top: 2vh; }
   /* hover de mouse em tudo que clica */
   .app-cel:hover .glifo, .trilho-item:hover, .portal:hover, .recente-chip:hover, .desktop-botao:hover { transform: translateY(-1px); }
   .app-cel, .trilho-item, .portal, .recente-chip, .desktop-botao { transition: transform .14s ease, border-color .14s ease, background .14s ease; }
-  /* Estúdio desktop: prévia 16:9 à direita em vez de sumir */
-  .editor { flex-direction: row; }
-  .editor-previa { display: grid; flex: 1.1; }
+  /* Estúdio desktop: prévia 16:9 no topo, entre as colunas, e o painel embaixo.
+     (flex-direction: row no .editor punha cabeçalho/topo/painel lado a lado e
+     estourava a tela: a prévia ia para fora e as opções viravam uma tira.) */
+  .editor-topo { flex-direction: row; height: min(42dvh, 380px); padding: 0 10px; gap: 6px; }
+  .editor-col { flex: 0 0 118px; max-width: 118px; flex-direction: column; overflow-x: hidden; overflow-y: auto; }
+  .editor-col > :first-child { margin-top: auto; }
+  .editor-col > :last-child { margin-bottom: auto; }
+  .editor-item { flex: none; flex-direction: column; gap: 3px; min-height: 54px; padding: 6px 3px; font-size: .68rem; }
+  .editor-icone { width: 40px; height: 40px; }
+  .editor-previa { display: grid; flex: 1; min-width: 0; }
 }
 @media (min-width: 1100px) and (max-height: 820px) {
   /* 1366×768: tudo cabe sem rolar — relógio menor, respiros menores */
   .cat-corpo { padding-top: 64px; }
-  .hora-num { font-size: clamp(56px, 9vh, 84px) !important; }
+  /* só o relógio principal: sem escopo, o !important estourava as prévias do editor/Estúdio */
+  .cat-corpo > .hora .hora-num, .inicio-topo .hora .hora-num { font-size: clamp(56px, 9vh, 84px) !important; }
   .cat-baixo { margin-top: 12px; }
   .cat-secao { margin: 14px 0 8px; }
   .portal { min-height: 64px; padding: 10px 12px; }
   .cat-grade .glifo { width: 56px; height: 56px; }
   .lado .trilho { max-height: calc(100dvh - 150px); overflow-y: auto; scrollbar-width: none; }
 }
-@media (max-width: 760px) {
-  /* janela estreita/demonstração: a barra do computador desce e não cobre a ilha */
+@media (max-width: 1100px) {
+  /* janela estreita/demonstração: a barra do computador desce e não cobre a ilha;
+     a tela inicial reserva o espaço dela embaixo para a barra não ficar por cima
+     do dock nem do trilho inferior (no Android não há barra, nada muda) */
+  body:has(.desktop-barra) .inicio { padding-bottom: calc(max(10px, var(--barra-base, env(safe-area-inset-bottom, 0px))) + 56px); }
   .desktop-barra { top: auto; bottom: 8px; }
   .desktop-barra.esq { left: 8px; } .desktop-barra.dir { right: 8px; display: none; }
   .desktop-botao { padding: 0 10px; font-size: 12.5px; min-height: 40px; }
   .desktop-menu { top: auto; bottom: 56px; left: 8px !important; max-width: calc(100vw - 16px); }
 }
-@media (min-width: 1100px) {
-  .widgets-area { grid-template-columns: repeat(auto-fit, minmax(240px, 420px)); justify-content: start; padding-left: 0; padding-right: 0; }
+@media (min-width: 761px) and (max-width: 1100px) {
+  /* cabe a saída também embaixo, à direita */
+  .desktop-barra.dir { display: flex; }
 }

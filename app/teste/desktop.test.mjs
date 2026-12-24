@@ -76,3 +76,21 @@ test("auditoria: ícones do bundle existem e comandos pesados são async", async
   assert.ok(rust.includes("Name[pt_BR]=") && rust.includes("TryExec=") && rust.includes("user-dirs.dirs"));
   assert.ok(appTsx.includes("vspace-fechar-ilha") && appTsx.includes("Desfazer perfil"));
 });
+
+test("regressão CI 2026-12-24: barra desktop e pausa de animação não quebram o celular", () => {
+  const css = ler("app/src/index.css");
+  const busca = ler("app/src/telas/Busca.tsx");
+  // a janela aberta dentro da tela inicial anima até o fim (não congela 26px abaixo)
+  assert.ok(css.includes('.inicio [role="dialog"] * { animation-play-state: running !important; }'));
+  // em janela estreita a tela inicial reserva espaço para a barra não cobrir dock/trilho
+  assert.ok(css.includes("body:has(.desktop-barra) .inicio { padding-bottom:"));
+  // demonstração simula o Android: segurar para opções e convite de contatos valem nela;
+  // só o computador fala em programa/clique direito e não pede contatos
+  assert.ok(busca.includes('motor.nome === "desktop" ? "Abrir programa · clique direito para opções" : "Abrir aplicativo · segure para opções"'));
+  assert.ok(css.includes(".cat-corpo > .hora .hora-num, .inicio-topo .hora .hora-num { font-size: clamp(56px, 9vh, 84px) !important; }"));
+  // Estúdio desktop não põe cabeçalho/topo/painel lado a lado nem estica os widgets
+  assert.ok(!css.includes(".editor { flex-direction: row; }"));
+  assert.ok(!css.includes("grid-template-columns: repeat(auto-fit, minmax(240px, 420px))"));
+  assert.ok(css.includes("@media (max-width: 1100px)"));
+  assert.ok(busca.includes('motor.nome !== "desktop" && (aba === "tudo" || aba === "apps") && contatosOk === false'));
+});

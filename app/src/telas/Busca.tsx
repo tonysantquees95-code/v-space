@@ -125,7 +125,7 @@ export function Busca({ apps, aoFechar, aoAbrirApp, aoAjuste, aoWeb, aoMenu, pas
             <>
               {aba === "tudo" && melhor && secao(motor.nome === "android" ? "Melhor resultado · a tecla Pesquisar abre" : "Melhor resultado · Enter abre", (
                 <div className="rounded-2xl border border-borda bg-white/5">
-                  {melhor.tipo === "app" && <Linha glifo={melhor.app} titulo={melhor.app.nome} sub={motor.nome === "android" ? "Abrir aplicativo · segure para opções" : "Abrir programa · clique direito para opções"} aoClicar={() => abrirApp(melhor.app)} aoLonga={aoMenu ? () => aoMenu(melhor.app.pacote) : undefined} />}
+                  {melhor.tipo === "app" && <Linha glifo={melhor.app} titulo={melhor.app.nome} sub={motor.nome === "desktop" ? "Abrir programa · clique direito para opções" : "Abrir aplicativo · segure para opções"} aoClicar={() => abrirApp(melhor.app)} aoLonga={aoMenu ? () => aoMenu(melhor.app.pacote) : undefined} />}
                   {melhor.tipo === "ajuste" && <Linha icone="engrenagem" titulo={melhor.ajuste.titulo} sub={melhor.ajuste.onde} aoClicar={() => abrirAjuste(melhor.ajuste)} />}
                   {melhor.tipo === "web" && <Linha icone="pesquisa" titulo={melhor.link.nome} sub="Abre no seu navegador" aoClicar={() => abrirWeb(melhor.link)} />}
                   {melhor.tipo === "conta" && conta !== null && <Linha icone="brilho" titulo={`${termo} = ${formatarNumero(conta)}`} sub={copiado ? "Resultado copiado" : "Enter copia o resultado"} aoClicar={copiarConta} />}
@@ -137,13 +137,13 @@ export function Busca({ apps, aoFechar, aoAbrirApp, aoAjuste, aoWeb, aoMenu, pas
               {aba === "tudo" && achadasPastas.length > 0 && aoPasta && secao("Pastas", achadasPastas.map((p) => <Linha key={p.id} icone="pasta" titulo={p.nome} sub="Abrir pasta no gerenciador de arquivos" aoClicar={() => { guardarBusca(termo); aoPasta(p.id); }} />))}
               {aba === "tudo" && achadosSistema.length > 0 && secao("Ajustes do sistema", achadosSistema.map((i) => <Linha key={i.id} icone="engrenagem" titulo={i.nome} sub="Abrir nos ajustes do sistema" aoClicar={() => { guardarBusca(termo); aoAjusteSistema?.(i.id); }} />))}
               {(aba === "tudo" || aba === "apps") && contatos.length > 0 && secao("Contatos", contatos.map((x) => <Linha key={x.nome + x.numero} icone="telefone" titulo={x.nome} sub={`${x.numero} · toque para ligar`} aoClicar={() => { guardarBusca(termo); void motor.discar(x.numero); }} />))}
-              {motor.nome === "android" && (aba === "tudo" || aba === "apps") && contatosOk === false && termo.length >= 2 && (
+              {motor.nome !== "desktop" && (aba === "tudo" || aba === "apps") && contatosOk === false && termo.length >= 2 && (
                 <div className="mb-3 rounded-2xl border border-borda bg-white/5 p-3 text-sm text-suave">
                   <p>Quer achar contatos aqui também? O Android vai pedir para o V-Space ver seus contatos. A busca é feita no aparelho; nada é guardado nem enviado.</p>
                   <button type="button" onClick={() => void motor.pedirContatos().then(setContatosOk)} className="mt-2 min-h-11 rounded-full bg-neon/20 px-4 text-neon">Procurar também nos contatos</button>
                 </div>
               )}
-              {(aba === "tudo" || aba === "apps") && verApps.length > 0 && secao("Aplicativos", verApps.map((a) => <Linha key={a.pacote} glifo={a} titulo={a.nome} sub={motor.nome === "android" ? "Abrir aplicativo · segure para opções" : "Abrir programa · clique direito para opções"} aoClicar={() => abrirApp(a)} aoLonga={aoMenu ? () => aoMenu(a.pacote) : undefined} />))}
+              {(aba === "tudo" || aba === "apps") && verApps.length > 0 && secao("Aplicativos", verApps.map((a) => <Linha key={a.pacote} glifo={a} titulo={a.nome} sub={motor.nome === "desktop" ? "Abrir programa · clique direito para opções" : "Abrir aplicativo · segure para opções"} aoClicar={() => abrirApp(a)} aoLonga={aoMenu ? () => aoMenu(a.pacote) : undefined} />))}
               {(aba === "tudo" || aba === "web") && secao(aba === "web" ? "Pesquisar em" : "Web", verWeb.map((l) => <Linha key={l.id} icone="pesquisa" titulo={l.nome} sub="Abre no seu navegador" aoClicar={() => abrirWeb(l)} />))}
               {aba === "config" && !verAjustes.length && <p className="px-2 text-sm text-suave">Nenhuma configuração com “{termo}”.</p>}
               {aba === "apps" && !verApps.length && <p className="px-2 text-sm text-suave">Nenhum app com “{termo}”.</p>}
