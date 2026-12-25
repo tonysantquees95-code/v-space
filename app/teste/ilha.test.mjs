@@ -117,3 +117,17 @@ test("editar widget: externo some, gesto de apps desliga e loop não gira a 60 f
   assert.ok(ler("../src/telas/Externos.tsx").includes('data-editando") === "true"'));
   assert.ok(!ler("../src/telas/Externos.tsx").includes("laco = requestAnimationFrame(quadro);\n  if (!sujo"));
 });
+
+test("prévia do editor da ilha: a barra preta não empurra nem achata a ilha da caixa", () => {
+  // foto de 2026-12-25: com a barra preta ligada, html[data-barra-preta] .ilha (mais específica)
+  // vencia a regra da prévia e jogava a ilha para baixo da caixa, cortada pelo overflow.
+  const barra = CSS.indexOf('html[data-barra-preta="true"] .ilha');
+  const previa = CSS.indexOf("html .ilha-editor-previa .ilha,");
+  const previaNotch = CSS.indexOf("html .ilha-editor-previa .ilha.notch { border-radius:");
+  assert.ok(barra >= 0 && previa > barra, "regra da prévia precisa vir depois da barra preta, com html na frente");
+  assert.ok(previaNotch > barra, "prévia Notch precisa do próprio raio, depois da barra preta");
+  const regra = CSS.slice(previa, CSS.indexOf("}", previa));
+  assert.ok(regra.includes("top: auto"), "prévia parada na caixa");
+  assert.ok(regra.includes(".ilha.notch"), "o Notch também fica parado: a regra da barra para .ilha.notch é ainda mais específica");
+  assert.ok(CSS.includes("html .ilha-editor-previa .ilha { border-radius: var(--ilha-raio,"), "prévia no formato Pílula");
+});
