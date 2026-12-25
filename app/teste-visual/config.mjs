@@ -275,7 +275,24 @@ export default {
     ["barra-embaixo", "barraEmbaixo", livre],
     ["ilha-repouso", "ilhaParada", async (p) => { await p.locator(".ilha .face").waitFor(); if (await p.locator(".ilha").getByText(/Marvin/).count()) throw new Error("a ilha não fala do Marvin"); }],
     ["ilha-musica", "ilhaMusica", async (p) => { await p.locator('.ilha[data-estado="musica"] .ilha-controles').waitFor(); await p.locator(".ilha-controles").getByRole("button", { name: "Pausar" }).waitFor(); if (await p.locator(".ilha .face .onda").count() !== 3) throw new Error("com música tocando a carinha mostra as três ondas"); }],
-    ["ilha-editar-segurando", "ilhaParada", async (p) => { await segurar(p, p.locator(".ilha-topo")); const d = p.getByRole("dialog", { name: "Personalizar a ilha" }); await d.waitFor(); await d.getByRole("button", { name: "Pílula", exact: true }).click(); await d.getByRole("button", { name: "Gatinho", exact: true }).click(); if (await p.locator(".ilha-editor-previa .ilha.notch").count()) throw new Error("o formato Pílula não valeu na hora"); }],
+    ["ilha-editar-segurando", "ilhaParada", async (p) => {
+      // no celular a barra de notificações tem altura (no demo é 0): com a barra preta ligada,
+      // ela não pode empurrar a ilha da prévia para fora da caixa (bug da foto de 2026-12-25)
+      await p.evaluate(() => document.documentElement.style.setProperty("--barra-topo", "64px"));
+      await segurar(p, p.locator(".ilha-topo"));
+      const d = p.getByRole("dialog", { name: "Personalizar a ilha" }); await d.waitFor();
+      const previa = () => p.evaluate(() => { const c = document.querySelector(".ilha-editor-previa").getBoundingClientRect(); const i = document.querySelector(".ilha-editor-previa .ilha"); const r = i.getBoundingClientRect(); return { dentro: r.top >= c.top - 1 && r.bottom <= c.bottom + 1 && r.left >= c.left - 1 && r.right <= c.right + 1, raio: getComputedStyle(i).borderRadius, face: i.querySelector(".face")?.className ?? "" }; });
+      const notch = await previa();
+      if (!notch.dentro) throw new Error("a ilha da prévia ficou fora da caixa (Notch)");
+      await d.getByRole("button", { name: "Pílula", exact: true }).click(); await p.waitForTimeout(450);
+      if (await p.locator(".ilha-editor-previa .ilha.notch").count()) throw new Error("o formato Pílula não valeu na hora");
+      const pilula = await previa();
+      if (!pilula.dentro) throw new Error("a ilha da prévia ficou fora da caixa (Pílula)");
+      if (pilula.raio === notch.raio) throw new Error(`a prévia não muda de formato (raio ${pilula.raio} nos dois)`);
+      await d.getByRole("button", { name: "Gatinho", exact: true }).click(); await p.waitForTimeout(150);
+      if (!(await previa()).face.includes("gato")) throw new Error("a carinha Gatinho não valeu na prévia");
+      if (await d.getByText(/Marvin/).count()) throw new Error("o Marvin não entra na ilha");
+    }],
     ["relogio-editor-modelos", "categorias", async (p) => { await segurar(p, p.locator(".cat-corpo > .hora")); const d = p.getByRole("dialog", { name: "Editar o relógio" }); await d.waitFor(); const ruins = await p.evaluate(() => [...document.querySelectorAll(".relogio-modelo")].filter((c) => { const a = c.querySelector(".rel-amostra"); const r = c.getBoundingClientRect(); return [...a.querySelectorAll("*")].some((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.left < r.left - 1 || b.right > r.right + 1); }); }).map((c) => c.textContent.trim())); if (ruins.length) throw new Error("modelo do relógio estourando do cartão: " + ruins.join(", ")); }],
     ["relogio-editor-widget-externo", "widgetsExterno", async (p) => { await segurar(p, p.locator(".cat-corpo > .hora")); await p.getByRole("dialog", { name: "Editar o relógio" }).waitFor(); }],
     ["player-arrastar-fora", "widgetsLivres", async (p) => { const pl = p.getByRole("region", { name: /Tocando agora/ }); await pl.waitFor(); await pl.getByRole("button", { name: "Pausar" }).click(); await pl.getByRole("button", { name: "Tocar" }).waitFor({ timeout: 6000 }); const b = await pl.boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.mouse.move(b.x + b.width / 2 + 160, b.y + b.height / 2, { steps: 10 }); await p.mouse.up(); await pl.waitFor({ state: "detached", timeout: 4000 }); }],

@@ -1218,7 +1218,12 @@ html[data-movimento="reduzido"] *, html[data-movimento="reduzido"] *::before, ht
 .ilha-editor-opcoes { display: flex; flex-direction: column; gap: 10px; }
 .ilha-editor-escolhas { display: flex; flex-wrap: wrap; gap: 10px; }
 .ilha-editor-previa { display: flex; justify-content: center; padding: 18px 10px; }
-.ilha-editor-previa .ilha { position: relative; top: auto; left: auto; translate: none; }
+/* A prévia é a ilha de verdade, mas parada dentro da caixa: sem o `html` na frente, a regra da
+   barra preta (html[data-barra-preta] .ilha, mais específica) empurrava a prévia para baixo pela
+   altura da barra de notificações — ela sumia cortada na caixa — e achatava o formato escolhido. */
+html .ilha-editor-previa .ilha, html .ilha-editor-previa .ilha.notch { position: relative; top: auto; left: auto; translate: none; }
+html .ilha-editor-previa .ilha { border-radius: var(--ilha-raio, 28px); }
+html .ilha-editor-previa .ilha.notch { border-radius: var(--ilha-raio-notch-cima, 12px) var(--ilha-raio-notch-cima, 12px) var(--ilha-raio-notch-baixo, 26px) var(--ilha-raio-notch-baixo, 26px); }
 .player { touch-action: pan-y; }
 .player[data-arrastando="true"] { transition: none; }
 
