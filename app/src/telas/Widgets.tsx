@@ -286,6 +286,7 @@ export function AreaWidgets({ widgets, bloqueado, aoMudar }: { widgets: Widget[]
   const [modo, setModo] = useState<"mover" | "editar">("mover");
   const [vista, setVista] = useState<"raiz" | "tamanho" | "personalizar" | "ajustes" | "mais" | "estilo">("raiz");
   const [arr, setArr] = useState<Arrasto | null>(null);
+  const arrRef = useRef<Arrasto | null>(null);
   const area = useRef<HTMLDivElement>(null);
   const caixa = useRef<HTMLDivElement>(null);
   const [caixaPos, setCaixaPos] = useState<{ left: number; top: number } | null>(null);
@@ -348,22 +349,35 @@ export function AreaWidgets({ widgets, bloqueado, aoMudar }: { widgets: Widget[]
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
     const largura = el.getBoundingClientRect().width - 36; // menos o respiro das laterais
     const a: Arrasto = { id: w.id, modo, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, pw: (largura + GAP) / COLUNAS_WIDGET, ph: LINHA + GAP, original: w, prop: null };
-    setArr(a);
+    arrRef.current = a; setArr(a);
   };
-  const mexer = (e: React.PointerEvent) => {
-    if (!arr) return;
-    const a = { ...arr, dx: e.clientX - arr.x0, dy: e.clientY - arr.y0 };
+  // O arrasto vive também numa ref e escuta a janela: soltar fora da área dos
+  // widgets (embaixo dela, sobre os apps) ou o Android cancelar o gesto não
+  // pode descartar a posição — era isso que fazia o widget voltar ao lugar.
+  const mexer = (e: { clientX: number; clientY: number }) => {
+    const atualArr = arrRef.current; if (!atualArr) return;
+    const a = { ...atualArr, dx: e.clientX - atualArr.x0, dy: e.clientY - atualArr.y0 };
     const p = proposta(a);
-    if (a.modo !== "mover") a.prop = p && ajustarWidget(widgets, a.id, p) ? p : arr.prop;
-    setArr(a);
+    if (a.modo !== "mover") a.prop = p && ajustarWidget(widgets, a.id, p) ? p : atualArr.prop;
+    arrRef.current = a; setArr(a);
   };
-  const soltar = () => {
+  const soltar = (e?: { clientX: number; clientY: number }) => {
+    const atualArr = arrRef.current; if (!atualArr) return;
+    const a = e ? { ...atualArr, dx: e.clientX - atualArr.x0, dy: e.clientY - atualArr.y0 } : atualArr;
+    const p = proposta(a);
+    if (a.modo === "mover") { if (p) aoMudar(moverWidget(widgets, a.id, p.x, p.y)); }
+    else { const prop = p && ajustarWidget(widgets, a.id, p) ? p : a.prop; if (prop) { const r = ajustarWidget(widgets, a.id, prop); if (r) aoMudar(r); } }
+    arrRef.current = null; setArr(null);
+  };
+  useEffect(() => {
     if (!arr) return;
-    const p = proposta(arr);
-    if (arr.modo === "mover") { if (p) aoMudar(moverWidget(widgets, arr.id, p.x, p.y)); }
-    else if (arr.prop) { const r = ajustarWidget(widgets, arr.id, arr.prop); if (r) aoMudar(r); }
-    setArr(null);
-  };
+    const moverJanela = (e: PointerEvent) => mexer(e);
+    const soltarJanela = (e: PointerEvent) => soltar(e);
+    window.addEventListener("pointermove", moverJanela);
+    window.addEventListener("pointerup", soltarJanela);
+    window.addEventListener("pointercancel", soltarJanela);
+    return () => { window.removeEventListener("pointermove", moverJanela); window.removeEventListener("pointerup", soltarJanela); window.removeEventListener("pointercancel", soltarJanela); };
+  });
   const fantasma = arr && arr.modo === "mover" ? (() => { const p = proposta(arr); if (!p) return null; const m = moverWidget(widgets, arr.id, p.x, p.y).find((w) => w.id === arr.id); return m ?? null; })() : null;
   const passo = (campo: "w" | "h", d: number) => { if (!atual) return; const r = ajustarWidget(widgets, atual.id, { x: atual.x, y: atual.y, w: atual.w + (campo === "w" ? d : 0), h: atual.h + (campo === "h" ? d : 0) }); if (r) aoMudar(r); };
   // widget externo sem ligação (backup de outro aparelho): cria de novo pelo provider, mantendo lugar e tamanho
@@ -378,7 +392,7 @@ export function AreaWidgets({ widgets, bloqueado, aoMudar }: { widgets: Widget[]
   return (
     <>
       <div className="widgets-area" ref={area} role="region" aria-label="Widgets" style={{ gridTemplateRows: `repeat(${Math.max(1, alturaDosWidgets(widgets))}, ${LINHA}px)` }}
-        onPointerMove={mexer} onPointerUp={soltar} onPointerCancel={() => setArr(null)}
+        onPointerMove={mexer} onPointerUp={soltar} onPointerCancel={soltar}
         onPointerDown={(e) => { if (e.target === e.currentTarget) fechar(); }}>
         {widgets.map((w) => <Celula key={w.id} w={w} selecionado={w.id === sel} editando={modo === "editar"} bloqueado={bloqueado} arrasto={arr} aoSelecionar={() => selecionar(w.id)} aoPressionar={(e, m) => iniciar(e, w, m)} aoReligar={() => religar(w)} aoRemover={() => remover(w)} />)}
         {fantasma && <div className="widget-fantasma" aria-hidden style={{ gridColumn: `${fantasma.x + 1} / span ${fantasma.w}`, gridRow: `${fantasma.y + 1} / span ${fantasma.h}` }} />}
