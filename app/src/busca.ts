@@ -60,6 +60,7 @@ export const AJUSTES: Ajuste[] = [
   { titulo: "Padrão recomendado", onde: "Configurações · Uso diário", destino: "config/geral", chaves: "padrao recomendado opinativo pronto organizar jeito usar" },
   { titulo: "Dicas de gestos", onde: "Configurações · Gestos e menu", destino: "config/gestos", chaves: "dicas gestos ajuda primeira vez mostrar de novo" },
   { titulo: "Visão geral das configurações", onde: "Configurações · Visão geral", destino: "config/visao", chaves: "configuracoes ajustes visao geral mapa assuntos estudio" },
+  { titulo: "Idioma / Language", onde: "Configurações · Uso diário", destino: "config/geral", chaves: "idioma language ingles english portugues traducao locale" },
 ];
 
 /** 3 = o texto começa com a busca; 2 = alguma palavra começa; 1 = contém; 0 = não casa. */

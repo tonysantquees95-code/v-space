@@ -1,3 +1,4 @@
+import { localeIdioma } from "../idioma";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ajustarWidget, alturaDosWidgets, editarWidget, COLUNAS_WIDGET, estiloDoWidget, ESTILOS_WIDGET, moverWidget, NOMES_ESTILO_WIDGET, NOMES_WIDGET, type EstiloWidget, type Retangulo, type TipoWidget, type Widget } from "../dados.ts";
 import { Icone } from "../icones";
@@ -19,8 +20,8 @@ export function RelogioDigital() {
   const d = useAgora();
   return (
     <div className="widget-corpo">
-      <div className="widget-grande num">{d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</div>
-      <div className="widget-leve">{d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</div>
+      <div className="widget-grande num">{d.toLocaleTimeString(localeIdioma(), { hour: "2-digit", minute: "2-digit" })}</div>
+      <div className="widget-leve">{d.toLocaleDateString(localeIdioma(), { weekday: "long", day: "numeric", month: "long" })}</div>
     </div>
   );
 }
@@ -30,7 +31,7 @@ export function RelogioAnalogico() {
   const { hora, minuto } = angulosDoRelogio(d);
   return (
     <div className="widget-corpo widget-centro">
-      <svg viewBox="0 0 100 100" className="widget-relogio" role="img" aria-label={`Relógio: ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`}>
+      <svg viewBox="0 0 100 100" className="widget-relogio" role="img" aria-label={`Relógio: ${d.toLocaleTimeString(localeIdioma(), { hour: "2-digit", minute: "2-digit" })}`}>
         <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2" />
         {Array.from({ length: 12 }, (_, i) => <line key={i} x1="50" y1="9" x2="50" y2={i % 3 === 0 ? "17" : "13"} stroke="currentColor" strokeOpacity={i % 3 === 0 ? 0.9 : 0.45} strokeWidth={i % 3 === 0 ? 3 : 2} strokeLinecap="round" transform={`rotate(${i * 30} 50 50)`} />)}
         <line x1="50" y1="50" x2="50" y2="29" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" transform={`rotate(${hora} 50 50)`} />
@@ -219,7 +220,7 @@ export function MundoWidget() {
   return (
     <div className="widget-corpo mundo">
       {FUSOS.map(([nome, fuso]) => (
-        <div key={fuso} className="mundo-item"><span className="widget-leve">{nome}</span><span className="num mundo-hora">{d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: fuso })}</span></div>
+        <div key={fuso} className="mundo-item"><span className="widget-leve">{nome}</span><span className="num mundo-hora">{d.toLocaleTimeString(localeIdioma(), { hour: "2-digit", minute: "2-digit", timeZone: fuso })}</span></div>
       ))}
     </div>
   );

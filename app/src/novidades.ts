@@ -89,6 +89,7 @@ export const NOVIDADES: Novidade[] = [
   { id: 82, data: "2026-12-21", tipo: "correcao", titulo: "Revisão completa no computador", texto: "Passamos um pente fino no V-Space do computador: Esc agora fecha menus e a ilha antes de minimizar, o Orbit confirma ao soltar em todos os modelos, a busca entende conta brasileira (1.234,56 e 10%), favoritos não somem mais abaixo da tela e o Estúdio mostra a prévia em paisagem. Nada de texto falando de Android no Windows e no Linux." },
   { id: 83, data: "2026-12-21", tipo: "melhoria", titulo: "Foco que avisa e perfil que desfaz", texto: "Quando o foco de 25 minutos termina, a ilha acende avisando. E perfil aplicado por engano não é problema: em Perfis, Desfazer perfil volta ao visual de antes." },
   { id: 84, data: "2026-12-21", tipo: "correcao", titulo: "Backup salvo de verdade", texto: "Exportar o backup no computador agora salva o arquivo na pasta Downloads e avisa onde ficou. Antes, ele podia dizer que salvou sem salvar nada." },
+  { id: 85, data: "2026-12-28", tipo: "novo", titulo: "Agora em português e inglês", texto: "O V-Space ganhou inglês: em Estúdio › Configurações › Uso diário você troca o idioma da interface (português continua o padrão). Vale para a tela inicial, a gaveta, o Estúdio, a ilha, o login do Vetorial ID e a apresentação." },
 ];
 
 export const ROTULO: Record<TipoNovidade, string> = { novo: "Novo", melhoria: "Melhorou", correcao: "Corrigido" };

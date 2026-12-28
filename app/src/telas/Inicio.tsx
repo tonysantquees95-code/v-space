@@ -1,3 +1,4 @@
+import { localeIdioma } from "../idioma";
 import { escurecimentoDoPapel, luzDoPapel, medirLuminanciaPapel } from "../papel";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DICAS, lerDicasVistas, marcarDicaVista, marcarTodasDicasVistas, proximaDica, type DicaId } from "../dicas";
@@ -43,8 +44,8 @@ function DicaGestos({ ordem, trilhoInferior = false }: { ordem: readonly DicaId[
     </aside>
   );
 }
-const hora = (d: Date) => d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-const data = (d: Date) => d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+const hora = (d: Date) => d.toLocaleTimeString(localeIdioma(), { hour: "2-digit", minute: "2-digit" });
+const data = (d: Date) => d.toLocaleDateString(localeIdioma(), { weekday: "long", day: "numeric", month: "long" });
 
 interface Props {
   banco: Banco; porPacote: Map<string, AppInfo>;
@@ -276,13 +277,13 @@ function CorpoMinimalista(props: Props) {
   const [editandoRelogio, setEditandoRelogio] = useState(false);
   const segurarRelogio = usePressaoLonga(() => { if (props.aoMudarVisual && !banco.bloqueado) setEditandoRelogio(true); });
   const favoritos = banco.favoritos.map((p) => porPacote.get(p)).filter((a): a is AppInfo => !!a && !banco.ocultos.includes(a.pacote));
-  const horaMini = agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", ...(visual.relogioSeg ? { second: "2-digit" as const } : {}), hourCycle: visual.relogio24 ? "h23" : "h12" });
+  const horaMini = agora.toLocaleTimeString(localeIdioma(), { hour: "2-digit", minute: "2-digit", ...(visual.relogioSeg ? { second: "2-digit" as const } : {}), hourCycle: visual.relogio24 ? "h23" : "h12" });
   return (
     <div className="mini-corpo" onPointerDown={(e) => { if (e.target === e.currentTarget) vazio.onPointerDown(e); }} onPointerMove={vazio.onPointerMove} onPointerUp={vazio.onPointerUp} onPointerLeave={vazio.onPointerLeave} onPointerCancel={vazio.onPointerCancel}>
       <div className="mini-hora num" data-editando={editandoRelogio} style={varsDoRelogio(visual)} role="button" tabIndex={0} aria-label="Relógio. Segure para editar o relógio"
         onPointerDown={segurarRelogio.onPointerDown} onPointerMove={segurarRelogio.onPointerMove} onPointerUp={segurarRelogio.onPointerUp} onPointerLeave={segurarRelogio.onPointerLeave} onPointerCancel={segurarRelogio.onPointerCancel} onContextMenu={segurarRelogio.onContextMenu}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (props.aoMudarVisual && !banco.bloqueado) setEditandoRelogio(true); } }}>{horaMini}</div>
-      {visual.relogioData && <div className="mini-data">{agora.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</div>}
+      {visual.relogioData && <div className="mini-data">{agora.toLocaleDateString(localeIdioma(), { weekday: "long", day: "numeric", month: "long" })}</div>}
       {editandoRelogio && props.aoMudarVisual && <EditorRelogio visual={visual} aoMudar={props.aoMudarVisual} aoFechar={() => setEditandoRelogio(false)} />}
       <AreaWidgets widgets={banco.widgets} bloqueado={banco.bloqueado} aoMudar={props.aoMudarWidgets ?? (() => undefined)} />
       <MiniPlayer ligado={banco.musica} aoAbrirApp={aoAbrirApp} opc={banco.musicaOpc} />
