@@ -65,6 +65,8 @@ export default {
       { id: "x1", tipo: "externo", x: 0, y: 0, w: 4, h: 2, estilo: "vidro", provider: "com.google.android.calendar/Mes", appId: 101, titulo: "Agenda: Visualização por mês" },
       { id: "x2", tipo: "externo", x: 0, y: 2, w: 4, h: 2, estilo: "vidro", provider: "com.exemplo.sumiu/Widget", appId: -1, titulo: "App sumido: Widget" }] }) },
     categorias: { ...base, "vhome.banco": cats() },
+    ingles: { ...base, "vspace.idioma": "en", "vhome.banco": cats() },
+    inglesTour: { "vspace.idioma": "en" },
     blocos: { ...base, "vhome.banco": cats({ modo: "blocos" }) },
     minimalista: { ...base, "vhome.banco": cats({ modo: "minimalista" }) },
     barraEmbaixo: { ...base, "vhome.banco": cats({ trilho: "inferior" }) },
@@ -93,6 +95,9 @@ export default {
   respostas: {},
   cenarios: [
     ["primeira-abertura", "primeira", async (p) => { await p.getByText("Bem-vindo ao V-Space").waitFor(); }],
+    ["ingles-tour", "inglesTour", async (p) => { await p.getByText("Welcome to V-Space").waitFor(); await p.getByRole("button", { name: "Next ›" }).click(); await p.getByText("Home screen and dock").waitFor(); }],
+    ["ingles-inicio-gaveta", "ingles", async (p) => { await p.getByRole("button", { name: "All apps" }).click(); await p.getByRole("dialog", { name: "All apps" }).waitFor(); await p.getByText("Organize into categories").waitFor(); }],
+    ["ingles-estudio-ajustes", "ingles", async (p) => { await p.getByRole("button", { name: "Open Studio" }).click(); await p.getByRole("dialog", { name: "Studio" }).waitFor(); await aba(p, "Settings"); await aba(p, "Daily use"); await p.getByRole("group", { name: "Interface language" }).scrollIntoViewIfNeeded(); await p.getByRole("button", { name: "English" }).waitFor(); }],
     ["apresentacao-permissoes", "primeira", async (p) => { for (let i = 0; i < 14 && !(await p.getByText("Lista de apps instalados").isVisible()); i++) await p.getByRole("button", { name: /Próximo|Continuar/ }).click(); await p.getByText("Lista de apps instalados").waitFor(); }],
     ["apresentacao-termos", "primeira", async (p) => { for (let i = 0; i < 14 && !(await p.getByText("Lista de apps instalados").isVisible()); i++) await p.getByRole("button", { name: /Próximo|Continuar/ }).click(); await p.getByRole("button", { name: "Continuar" }).click(); await p.getByRole("heading", { name: "Termos de uso" }).waitFor(); }],
     ["o-que-ha-de-novo", "atualizou", async (p) => { await p.getByText("O que há de novo").first().waitFor(); }],

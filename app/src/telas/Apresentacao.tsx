@@ -4,6 +4,7 @@ import { aceitarTermos, marcarPermissoesVistas, marcarTourVisto, TERMOS, TOUR } 
 import { marcarVisto, ultimoId } from "../novidades";
 import { motor } from "../motor";
 import { LogoV } from "../icones";
+import { definirIdioma, idiomaAtual } from "../idioma";
 
 type Fase = "tour" | "permissoes" | "termos";
 
@@ -31,8 +32,14 @@ export function Tour({ aoTerminar, rotuloFinal = "Continuar", aoFechar }: { aoTe
   return (
     <div className="flex min-h-0 flex-1 flex-col" onTouchStart={(e) => { inicio.current = e.touches[0]!.clientX; }}
       onTouchEnd={(e) => { if (inicio.current === null) return; const dx = e.changedTouches[0]!.clientX - inicio.current; inicio.current = null; if (Math.abs(dx) > 50) ir(dx < 0 ? 1 : -1); }}>
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <LogoV tam={32} />
+        <div role="group" aria-label="Idioma / Language" className="flex gap-2">
+          {(["pt", "en"] as const).map((i) => (
+            <button key={i} type="button" aria-pressed={idiomaAtual() === i} onClick={() => { if (i !== idiomaAtual()) definirIdioma(i); }}
+              className={`min-h-11 rounded-full border-2 px-4 text-sm ${idiomaAtual() === i ? "border-neon bg-neon/25 font-bold text-white" : "border-white/20 bg-white/5 text-suave"}`}>{i === "pt" ? "Português" : "English"}</button>
+          ))}
+        </div>
         {aoFechar ? <button onClick={aoFechar} aria-label="Fechar" className="grid min-h-11 min-w-11 place-items-center text-xl text-suave">✕</button>
           : <button onClick={aoTerminar} className="min-h-11 px-3 text-sm text-suave">Pular</button>}
       </div>

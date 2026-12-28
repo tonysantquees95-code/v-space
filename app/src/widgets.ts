@@ -1,3 +1,4 @@
+import { localeIdioma } from "./idioma";
 // Dados dos widgets: clima (Open-Meteo, sem chave), bateria e agenda (vêm do aparelho). A parte pura é testada no Node.
 import type { NomeIcone } from "./icones.tsx";
 /** Preferências dos widgets (Estúdio › Widgets › Preferências): unidade de temperatura e primeiro dia da semana (0 = domingo, 1 = segunda, 6 = sábado). */
@@ -88,7 +89,7 @@ async function buscarClimaC(lat: number, lon: number, agora = Date.now()): Promi
 export function horaDoEvento(e: Evento, agora = new Date()): string {
   if (e.diaTodo) return "Dia todo";
   const ini = new Date(e.inicio);
-  const hh = ini.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  const hh = ini.toLocaleTimeString(localeIdioma(), { hour: "2-digit", minute: "2-digit" });
   const mesmoDia = ini.toDateString() === agora.toDateString();
   return mesmoDia ? hh : `amanhã ${hh}`;
 }

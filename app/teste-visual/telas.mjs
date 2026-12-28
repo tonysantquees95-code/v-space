@@ -17,6 +17,7 @@ mkdirSync(FOTOS, { recursive: true });
 const TAMANHOS = [
   ["celular-pequeno", 320, 568],
   ["celular", 360, 640],
+  ["celular-medio", 390, 844],
   ["celular-grande", 412, 915],
   ["celular-deitado", 740, 360],
   ["tablet", 768, 1024],

@@ -1,3 +1,4 @@
+import { localeIdioma } from "../idioma";
 import { useEffect, useState, type CSSProperties } from "react";
 import { CORES_RELOGIO, FONTES_RELOGIO, RELOGIOS, visualPadrao, type Visual } from "../visual.ts";
 import { Icone } from "../icones";
@@ -207,7 +208,7 @@ export function EditorRelogio({ visual, aoMudar, aoFechar }: { visual: Visual; a
         </div>
         <div className="relogio-editor-previa" aria-hidden>
           <div className="hora relogio-editor-hora" data-fonte={visual.relogioFonte} data-estilo={visual.relogio} data-segundos={visual.relogioSeg} style={varsDoRelogio(visual)}>
-            {visual.relogioData && <div className="hora-data">{d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</div>}
+            {visual.relogioData && <div className="hora-data">{d.toLocaleDateString(localeIdioma(), { weekday: "long", day: "numeric", month: "long" })}</div>}
             <RelogioCorpo estilo={visual.relogio} d={d} v={visual} />
           </div>
         </div>
@@ -274,7 +275,7 @@ export function HoraGrande({ visual, aoMudarVisual }: { visual: Visual; aoMudarV
     <>
       <div className="hora" data-fonte={visual.relogioFonte} data-estilo={estilo} data-segundos={visual.relogioSeg} data-editavel={editavel} data-editando={editando} style={varsDoRelogio(visual)}
         {...(editavel ? { role: "button", tabIndex: 0, "aria-label": "Relógio. Segure para editar o relógio", onPointerDown: longa.onPointerDown, onPointerMove: longa.onPointerMove, onPointerUp: longa.onPointerUp, onPointerLeave: longa.onPointerLeave, onPointerCancel: longa.onPointerCancel, onContextMenu: longa.onContextMenu, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setEditando(true); } } } : {})}>
-        {visual.relogioData && <div className="hora-data">{d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</div>}
+        {visual.relogioData && <div className="hora-data">{d.toLocaleDateString(localeIdioma(), { weekday: "long", day: "numeric", month: "long" })}</div>}
         <RelogioCorpo estilo={estilo} d={d} v={visual} />
       </div>
       {editando && aoMudarVisual && <EditorRelogio visual={visual} aoMudar={aoMudarVisual} aoFechar={() => setEditando(false)} />}

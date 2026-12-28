@@ -5,6 +5,7 @@ import { MODELOS_ORBE_NOMES, ORBE_NOMES } from "./Orbe";
 import { ACOES_ORBE, MAX_ORBE, MIN_ORBE, MODELOS_ORBE, MOVIMENTOS_TRILHO, type ModeloOrbe, type MovimentoTrilho, aplicarPadraoOpinativo, limparOrbe, type Trilho, type TrilhoRotulos } from "../dados.ts";
 import { buscarAjustes } from "../busca.ts";
 import { limparDicas } from "../dicas";
+import { definirIdioma, idiomaAtual, type Idioma } from "../idioma";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FeedbackDoApp } from "./FeedbackDoApp";
 import {
@@ -761,6 +762,10 @@ export function Estudio({ banco, apps, aoMudar, aoFechar, aviso, aoRecomecar, ao
       );
       case "config/geral": return (
         <div className="space-y-4">
+          <Cartao titulo="Idioma">
+            <Seletor<Idioma> rotulo="Idioma da interface" valor={idiomaAtual()} opcoes={[{ id: "pt", nome: "Português" }, { id: "en", nome: "English" }]} aoMudar={(v) => { if (v !== idiomaAtual()) definirIdioma(v); }} />
+            <p className="mt-3 text-sm text-suave">Português continua o padrão. Ao trocar, o V-Space recarrega já no idioma novo.</p>
+          </Cartao>
           <Cartao titulo="Padrão recomendado">
             <p className="mb-3 text-sm text-suave">Um jeito pronto de usar o V-Space: categorias com nome no trilho, relógio, música, faixa de atalhos, gestos e orbe ligados. Seus apps, favoritos, categorias, widgets, papel de parede e acessibilidade ficam como estão.</p>
             <div className="flex flex-wrap gap-3">

@@ -1,3 +1,4 @@
+import { localeIdioma } from "../idioma";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icone } from "../icones";
 import { motor, type AvisoDoAparelho, type Musica } from "../motor";
@@ -299,7 +300,7 @@ export function Ilha({ visual, musicaLigada, aoAbrirApp, aoMudarVisual }: { visu
             {!parada && !tocando && <span className="ilha-texto">{texto}</span>}
             {focoAtivo && !principal && <span className="ilha-texto ilha-foco"><b>Foco</b><small className="num">{relogioDoFoco(focoRestante)}</small></span>}
             {focoTerminou && parada && <span className="ilha-texto ilha-foco"><b>Foco terminou</b><small>25 minutos completos</small></span>}
-            {!tocando && (!parada || visual.face === "Nenhum") && <span className="ilha-fim num">{agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>}
+            {!tocando && (!parada || visual.face === "Nenhum") && <span className="ilha-fim num">{agora.toLocaleTimeString(localeIdioma(), { hour: "2-digit", minute: "2-digit" })}</span>}
             {!aberta && !recado && recados.length > 0 && <span className="ilha-conta num">{recados.length}</span>}
             {carro && <Carrinho tipo={carro} />}
           </button>
