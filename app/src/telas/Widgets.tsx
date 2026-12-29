@@ -114,7 +114,7 @@ export function AgendaVisual({ lista }: { lista: Evento[] }) {
   );
 }
 
-export const CORPO = (w: Widget, acoes?: { aoReligar: () => void; aoRemover: () => void }) => {
+export const CORPO = (w: Widget, acoes?: { aoReligar: () => void; aoRemover: () => void }, movendo?: boolean) => {
   switch (w.tipo) {
     case "relogio-digital": return <RelogioDigital />;
     case "relogio-analogico": return <RelogioAnalogico />;
@@ -127,7 +127,7 @@ export const CORPO = (w: Widget, acoes?: { aoReligar: () => void; aoRemover: () 
     case "frase": return <FraseWidget />;
     case "pomodoro": return <PomodoroWidget />;
     case "mundo": return <MundoWidget />;
-    case "externo": return <ExternoCorpo w={w} aoReligar={acoes?.aoReligar} aoRemover={acoes?.aoRemover} />;
+    case "externo": return <ExternoCorpo w={w} movendo={movendo} aoReligar={acoes?.aoReligar} aoRemover={acoes?.aoRemover} />;
     default: return <CorpoVivo tipo={w.tipo} />;
   }
 };
@@ -263,7 +263,7 @@ function Celula({ w, selecionado, editando, bloqueado, arrasto, aoSelecionar, ao
     <article className="widget" data-tipo={w.tipo} data-estilo={w.estilo} data-selecionado={selecionado} data-editando={selecionado && editando} data-movendo={!!meu} data-sombra={w.sombra ? "1" : undefined}
       style={{ gridColumn: `${r.x + 1} / span ${r.w}`, gridRow: `${r.y + 1} / span ${r.h}`, transform: mover, ...(w.cantos !== undefined ? { "--cantos": `${w.cantos}px` } : {}), ...(w.espaco !== undefined ? { "--w-espaco": `${w.espaco}px` } : {}), ...(w.escala ? { "--w-escala": String(w.escala / 100) } : {}) } as React.CSSProperties} aria-label={NOMES_WIDGET[w.tipo]}
       onPointerDown={longa.onPointerDown} onPointerMove={longa.onPointerMove} onPointerUp={longa.onPointerUp} onPointerLeave={longa.onPointerLeave} onPointerCancel={longa.onPointerCancel} onContextMenu={longa.onContextMenu}>
-      {CORPO(w, { aoReligar, aoRemover })}
+      {CORPO(w, { aoReligar, aoRemover }, !!meu)}
       {selecionado && (
         <div className="widget-edicao" data-modo={editando ? "editar" : "mover"} onPointerDown={(e) => aoPressionar(e, "mover")}>
           {editando && (["esq", "dir", "topo", "base"] as Borda[]).map((b) => <span key={b} className="widget-alca" data-borda={b} role="button" aria-label={`Mudar o tamanho pela borda ${{ esq: "da esquerda", dir: "da direita", topo: "de cima", base: "de baixo" }[b]}`} onPointerDown={(e) => { e.stopPropagation(); aoPressionar(e, b); }}><i /></span>)}
@@ -373,10 +373,14 @@ export function AreaWidgets({ widgets, bloqueado, aoMudar }: { widgets: Widget[]
     if (!arr) return;
     const moverJanela = (e: PointerEvent) => mexer(e);
     const soltarJanela = (e: PointerEvent) => soltar(e);
+    // pointercancel (o Android esconde/mostra a vista nativa do widget no meio do gesto e cancela
+    // o ponteiro): as coordenadas do evento de cancelamento não são onde o dedo soltou — fixa na
+    // última posição conhecida do arrasto, senão o widget volta para a célula de origem
+    const cancelarJanela = () => soltar();
     window.addEventListener("pointermove", moverJanela);
     window.addEventListener("pointerup", soltarJanela);
-    window.addEventListener("pointercancel", soltarJanela);
-    return () => { window.removeEventListener("pointermove", moverJanela); window.removeEventListener("pointerup", soltarJanela); window.removeEventListener("pointercancel", soltarJanela); };
+    window.addEventListener("pointercancel", cancelarJanela);
+    return () => { window.removeEventListener("pointermove", moverJanela); window.removeEventListener("pointerup", soltarJanela); window.removeEventListener("pointercancel", cancelarJanela); };
   });
   const fantasma = arr && arr.modo === "mover" ? (() => { const p = proposta(arr); if (!p) return null; const m = moverWidget(widgets, arr.id, p.x, p.y).find((w) => w.id === arr.id); return m ?? null; })() : null;
   const passo = (campo: "w" | "h", d: number) => { if (!atual) return; const r = ajustarWidget(widgets, atual.id, { x: atual.x, y: atual.y, w: atual.w + (campo === "w" ? d : 0), h: atual.h + (campo === "h" ? d : 0) }); if (r) aoMudar(r); };
@@ -392,7 +396,7 @@ export function AreaWidgets({ widgets, bloqueado, aoMudar }: { widgets: Widget[]
   return (
     <>
       <div className="widgets-area" ref={area} role="region" aria-label="Widgets" style={{ gridTemplateRows: `repeat(${Math.max(1, alturaDosWidgets(widgets))}, ${LINHA}px)` }}
-        onPointerMove={mexer} onPointerUp={soltar} onPointerCancel={soltar}
+        onPointerMove={mexer} onPointerUp={soltar} onPointerCancel={() => soltar()}
         onPointerDown={(e) => { if (e.target === e.currentTarget) fechar(); }}>
         {widgets.map((w) => <Celula key={w.id} w={w} selecionado={w.id === sel} editando={modo === "editar"} bloqueado={bloqueado} arrasto={arr} aoSelecionar={() => selecionar(w.id)} aoPressionar={(e, m) => iniciar(e, w, m)} aoReligar={() => religar(w)} aoRemover={() => remover(w)} />)}
         {fantasma && <div className="widget-fantasma" aria-hidden style={{ gridColumn: `${fantasma.x + 1} / span ${fantasma.w}`, gridRow: `${fantasma.y + 1} / span ${fantasma.h}` }} />}

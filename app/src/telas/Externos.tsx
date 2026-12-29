@@ -102,7 +102,7 @@ function desligar() {
   void motor.mostrarExternos([]);
 }
 
-export function ExternoCorpo({ w, aoReligar, aoRemover }: { w: Widget; aoReligar?: () => void; aoRemover?: () => void }) {
+export function ExternoCorpo({ w, movendo, aoReligar, aoRemover }: { w: Widget; movendo?: boolean; aoReligar?: () => void; aoRemover?: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const id = w.appId ?? -1;
   const [problema, setProblema] = useState("");
@@ -116,6 +116,10 @@ export function ExternoCorpo({ w, aoReligar, aoRemover }: { w: Widget; aoReligar
   }, [pronto, id]);
   useEffect(() => {
     const f = (e: Event) => {
+      // arrastando/editando, o widget real sai da lista de propósito: isso não é "carregando" nem erro,
+      // então o estado anterior fica como está (senão a reserva vira um fantasma "Carregando o widget…")
+      const art = ref.current?.closest("article");
+      if (art && (art.getAttribute("data-movendo") === "true" || art.getAttribute("data-editando") === "true")) return;
       const m = (e as CustomEvent<Record<string, string>>).detail ?? {}; const t = m[String(id)] ?? m["*"] ?? "";
       setPronto(t === "ok");
       setProblema(t && t !== "ok" && t !== "aguardando" ? t : "");
@@ -130,6 +134,9 @@ export function ExternoCorpo({ w, aoReligar, aoRemover }: { w: Widget; aoReligar
     conjunto.add(el); registro.set(id, conjunto); sujo = true; ligar();
     return () => { conjunto.delete(el); if (!conjunto.size) registro.delete(id); sujo = true; desligar(); };
   }, [id]);
+  // durante o arrasto o Android esconde o widget real: a reserva mostra só o nome do que está
+  // sendo movido, sem skeleton nem texto de espera — um fantasma só, o da célula de destino
+  if (movendo) return <div ref={ref} className="externo" data-externo={id} data-arrastando="true"><b className="truncate">{w.titulo ?? "Widget de app"}</b></div>;
   const precisaReligar = id < 0;
   const demorando = !pronto && !problema && !precisaReligar && espera > 6;
   const mostrarAcoes = precisaReligar || !!problema || demorando;
