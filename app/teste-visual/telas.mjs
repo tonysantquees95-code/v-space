@@ -2,6 +2,8 @@
 // cabe na tela, não estoura para o lado e todo botão dá para alcançar (direto ou rolando).
 // As telas a visitar ficam em config.mjs. Fotos em teste-visual/fotos/ (a publicação guarda como artefato).
 // Rodar: npm run build && npm run test:visual   (CHROME=/caminho/do/chrome se o Chrome não for achado sozinho)
+// Os cenários rodam em paralelo (CONCORRENCIA, padrão 4): em série eram ~150 cenários x 8 tamanhos
+// e a verificação passava de uma hora, travando a release atrás dela.
 import { spawn } from "node:child_process";
 import { mkdirSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -11,6 +13,7 @@ import { chromium } from "playwright-core";
 import config from "./config.mjs";
 
 const PORTA = Number(process.env.PORTA) || config.porta || 4183;
+const CONCORRENCIA = Math.max(1, Number(process.env.CONCORRENCIA) || 4);
 const FOTOS = fileURLToPath(new URL("./fotos/", import.meta.url));
 mkdirSync(FOTOS, { recursive: true });
 
@@ -34,27 +37,24 @@ function conferirNaPagina() {
   const rolavelX = (e) => { const s = getComputedStyle(e); return /(auto|scroll)/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 1; };
   if (document.documentElement.scrollWidth > vw + 1) problemas.push(`a página estoura para o lado (${document.documentElement.scrollWidth}px > ${vw}px)`);
   const alvos = "button, a[href], input, select, textarea, [role=button]";
-  // fora da tela para o lado (e que não está dentro de uma faixa que rola para o lado)
   for (const b of document.querySelectorAll(alvos)) {
     if (!visivel(b)) continue;
     const r = b.getBoundingClientRect();
     if (r.right <= vw + 1 && r.left >= -1) continue;
-    if (r.right <= 1 || r.left >= vw - 1) continue; // inteiro fora da tela = painel escondido de propósito (menu fechado)
+    if (r.right <= 1 || r.left >= vw - 1) continue;
     let pai = b.parentElement, dentro = false;
     while (pai) { if (rolavelX(pai)) { dentro = true; break; } pai = pai.parentElement; }
     if (!dentro) problemas.push(`o item "${nome(b)}" fica cortado para o lado (${Math.round(r.left)}→${Math.round(r.right)} de ${vw}px)`);
   }
-  // letras miúdas demais para ler
   for (const e of document.querySelectorAll("button, a, p, span, label, h1, h2, h3, li")) {
     if (!visivel(e) || !e.childNodes.length || ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
     if (parseFloat(getComputedStyle(e).fontSize) < 9.5) { problemas.push(`texto pequeno demais para ler ("${nome(e)}" com ${getComputedStyle(e).fontSize})`); break; }
   }
-  // janelas = elementos fixos que cobrem a tela
   const janelas = [...document.querySelectorAll("body *")].filter((e) => { const s = getComputedStyle(e); const r = e.getBoundingClientRect(); return s.position === "fixed" && r.width >= vw - 2 && r.height >= vh - 2 && visivel(e); });
   for (const j of janelas) {
     for (const cartao of [...j.children].filter(visivel)) {
       const r = cartao.getBoundingClientRect();
-      if (r.right <= 1 || r.left >= vw - 1) continue; // painel escondido de propósito (menu fechado)
+      if (r.right <= 1 || r.left >= vw - 1) continue;
       if (r.bottom > vh + 1 || r.top < -1) problemas.push(`uma janela passa da altura da tela (${Math.round(r.top)}→${Math.round(r.bottom)} de ${vh}px) e não rola`);
       if (r.right > vw + 1 || r.left < -1) problemas.push(`uma janela passa da largura da tela (${Math.round(r.left)}→${Math.round(r.right)} de ${vw}px)`);
     }
@@ -67,7 +67,6 @@ function conferirNaPagina() {
       if (r.bottom > vh + 1 || r.top < -1) problemas.push(`o botão "${nome(b)}" fica fora da tela e não dá para alcançar`);
     }
   }
-  // avisos (não reprovam a publicação, mas aparecem no relatório): contraste baixo e botão pequeno para o dedo
   const avisos = [];
   const cor = (s) => { const k = s.match(/^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)/); if (k) return { r: k[1] * 255, g: k[2] * 255, b: k[3] * 255, a: k[4] === undefined ? 1 : Number(k[4]) }; const m = s.match(/rgba?\(([^)]+)\)/); if (!m) return null; const [r, g, b, a = 1] = m[1].split(/[ ,\/]+/).map(Number); return { r, g, b, a }; };
   const lum = ({ r, g, b }) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
@@ -90,7 +89,6 @@ function conferirNaPagina() {
 async function abrir(browser, w, h, modo) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
   await ctx.addInitScript((guardar) => { for (const [k, v] of Object.entries(guardar)) localStorage.setItem(k, v); }, config.guardado(modo));
-  // Hora fixa de madrugada (03:30): é o pior caso do widget Saudação ("Boa madrugada") e deixa o teste determinístico.
   await ctx.addInitScript(() => {
     const Real = Date; const fixo = new Real(); fixo.setHours(3, 30, 0, 0);
     class DataFixa extends Real { constructor(...a) { super(...(a.length ? a : [fixo.getTime()])); } static now() { return fixo.getTime(); } }
@@ -103,6 +101,9 @@ async function abrir(browser, w, h, modo) {
     await rota.fulfill({ status: 200, headers: cors, contentType: "application/json", body: JSON.stringify(config.respostas?.[caminho] ?? {}) });
   });
   const p = await ctx.newPage();
+  // Espera curta por ação: um elemento que não aparece reprova em 10s, não em 30s
+  // (em 8 tamanhos, cada espera longa virava minutos de CI).
+  p.setDefaultTimeout(10000);
   const erros = [];
   p.on("pageerror", (e) => erros.push(`erro na página: ${e.message}`));
   await p.goto(`http://localhost:${PORTA}/${config.caminhoInicial ?? ""}`);
@@ -110,40 +111,58 @@ async function abrir(browser, w, h, modo) {
   return { ctx, p, erros };
 }
 
-/** Atalhos para os cenários. */
 const ajuda = {};
 
 const preview = spawn(process.execPath, [join(dirname(createRequire(import.meta.url).resolve("vite/package.json")), "bin/vite.js"), "preview", "--port", String(PORTA), "--strictPort"], { stdio: "ignore", cwd: fileURLToPath(new URL("..", import.meta.url)) });
 const cromo = process.env.CHROME || ["/usr/bin/google-chrome", "C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe"].find(existsSync);
-let falhas = 0, total = 0;
+let falhas = 0, total = 0, feitos = 0;
 const avisosTotal = new Map();
+const listaFalhas = [];
 try {
   for (let i = 0; i < 40; i++) { try { if ((await fetch(`http://localhost:${PORTA}/`)).ok) break; } catch { /* ainda subindo */ } await new Promise((r) => setTimeout(r, 250)); }
   const browser = await chromium.launch(cromo ? { executablePath: cromo } : { channel: "chrome" });
+  const tarefas = [];
   for (const [tam, w, h] of TAMANHOS.filter(([n]) => !process.env.TAMANHO || n === process.env.TAMANHO)) {
     for (const [nome, modo, passos] of config.cenarios.filter(([n]) => !process.env.TELA || process.env.TELA.split(",").some((f) => (f.endsWith("*") ? n.startsWith(f.slice(0, -1)) : n === f)))) {
+      tarefas.push({ tam, w, h, nome, modo, passos });
+    }
+  }
+  console.log(`${tarefas.length} conferências, ${CONCORRENCIA} em paralelo`);
+  let proxima = 0;
+  async function trabalhador() {
+    while (proxima < tarefas.length) {
+      const { tam, w, h, nome, modo, passos } = tarefas[proxima++];
       total++;
       const { ctx, p, erros } = await abrir(browser, w, h, modo);
-      let problemas = [], avisos = [];
+      let problemas = [], avisos = [], pular = false;
       try {
         await passos(p, ajuda);
-        await p.waitForTimeout(450); // deixa as animações de entrada terminarem
-        // sob carga (CI), 450ms pode não bastar: espera as animações finitas acabarem de verdade
+        await p.waitForTimeout(450);
         await p.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity), null, { timeout: 4000 }).catch(() => {});
         ({ problemas, avisos } = await p.evaluate(conferirNaPagina));
       } catch (e) {
-        if (String(e.message).startsWith("PULAR")) { total--; await ctx.close(); continue; }
-        problemas = [`não consegui abrir a tela: ${String(e.message).split("\n")[0]}`]; if (process.env.DEPURAR) console.log(e.message);
+        if (String(e.message).startsWith("PULAR")) pular = true;
+        else { problemas = [`não consegui abrir a tela: ${String(e.message).split("\n")[0]}`]; if (process.env.DEPURAR) console.log(e.message); }
       }
+      if (pular) { total--; await ctx.close(); continue; }
       problemas.push(...erros);
       for (const av of avisos) { const k = `${nome}: ${av.replace(/\d+ botão/, "N botão").replace(/\(\d+(\.\d+)?:1\)/, "")}`; if (!avisosTotal.has(k)) avisosTotal.set(k, []); avisosTotal.get(k).push(tam); }
-      await p.screenshot({ path: `${FOTOS}${nome}__${tam}.png` });
-      if (problemas.length) { falhas++; console.log(`✗ ${nome} em ${tam} (${w}x${h}): ${problemas.join("; ")}`); } else console.log(`✓ ${nome} em ${tam}`);
+      await p.screenshot({ path: `${FOTOS}${nome}__${tam}.png` }).catch(() => {});
+      feitos++;
+      if (problemas.length) {
+        falhas++;
+        const linha = `✗ ${nome} em ${tam} (${w}x${h}): ${problemas.join("; ")}`;
+        listaFalhas.push(linha);
+        console.log(linha);
+        if (process.env.CI) console.log(`::error::${linha}`);
+      } else if (feitos % 100 === 0) console.log(`… ${feitos}/${tarefas.length}`);
       await ctx.close();
     }
   }
+  await Promise.all(Array.from({ length: Math.min(CONCORRENCIA, tarefas.length) }, trabalhador));
   await browser.close();
 } finally { preview.kill(); }
 if (avisosTotal.size) { console.log("\nAvisos (não reprovam):"); for (const [k, v] of avisosTotal) console.log(`⚠ ${k} — em ${v.length} tamanho(s)`); }
+if (listaFalhas.length) { console.log("\nFalhas:"); for (const l of listaFalhas) console.log(l); }
 console.log(`\n${total - falhas}/${total} telas ok`);
 process.exit(falhas ? 1 : 0);
