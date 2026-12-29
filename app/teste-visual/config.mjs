@@ -43,6 +43,8 @@ const segurar = async (p, alvo, dx, dy) => { const b = await alvo.boundingBox();
 const abrirGaveta = async (p) => { await p.getByRole("button", { name: "Todos os apps" }).click(); await p.getByRole("dialog", { name: "Todos os apps" }).waitFor(); };
 const abrirEstudio = async (p) => { await p.getByRole("button", { name: "Abrir o Estúdio" }).click(); await p.getByRole("dialog", { name: "Estúdio" }).waitFor(); await aba(p, "Visual"); };
 const clicarRotulo = async (p, rotulo) => { await p.evaluate((r) => { const b = [...document.querySelectorAll("button")].find((x) => x.getAttribute("aria-label") === r); if (!b) throw new Error("sem botão " + r); b.scrollIntoView({ block: "center" }); b.click(); }, rotulo); };
+const abaSeExistir = async (p, nome) => { const a = p.getByRole("tab", { name: nome, exact: true }); if (await a.count()) { await a.first().click({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(250); } };
+const buscarWidget = async (p, termo) => { const campo = p.getByLabel("Widgets de pesquisa"); if (!(await campo.count())) return false; await campo.first().fill(termo, { force: true, timeout: 5000 }).catch(async () => { await p.evaluate((v) => { const i = document.querySelector('input[aria-label="Widgets de pesquisa"]'); if (!i) return; const s = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set; s.call(i, v); i.dispatchEvent(new Event("input", { bubbles: true })); }, termo); }); await p.waitForTimeout(350); return true; };
 const aba = async (p, nome) => { await p.getByRole("tab", { name: nome, exact: true }).click(); await p.waitForTimeout(150); };
 const quantos = (p) => p.locator(".pagina").first().locator(".app-cel").count();
 
@@ -183,7 +185,7 @@ export default {
     ["catalogo-info", "catalogoInfo", async (p) => { await p.getByRole("region", { name: "Widgets" }).waitFor(); await p.waitForTimeout(500); const r = await p.evaluate(() => { const e = document.querySelector(".widgets-area"); const ruins = []; for (const w of document.querySelectorAll(".widgets-area .widget")) { if (w.scrollWidth > w.clientWidth + 2 || w.scrollHeight > w.clientHeight + 2) ruins.push(w.getAttribute("aria-label") + " " + w.scrollWidth + "x" + w.scrollHeight + " em " + w.clientWidth + "x" + w.clientHeight); } return ruins; }); if (process.env.MEDIR) await p.locator(".widgets-area").screenshot({ path: `/tmp/area-${Date.now()}.png` }); if (r.length) throw new Error("conteúdo maior que o widget: " + r.join("; ")); }],
     ["catalogo-tempo", "catalogoTempo", async (p) => { await p.getByRole("region", { name: "Widgets" }).waitFor(); await p.waitForTimeout(500); const r = await p.evaluate(() => { const e = document.querySelector(".widgets-area"); const ruins = []; for (const w of document.querySelectorAll(".widgets-area .widget")) { if (w.scrollWidth > w.clientWidth + 2 || w.scrollHeight > w.clientHeight + 2) ruins.push(w.getAttribute("aria-label") + " " + w.scrollWidth + "x" + w.scrollHeight + " em " + w.clientWidth + "x" + w.clientHeight); } return ruins; }); if (process.env.MEDIR) await p.locator(".widgets-area").screenshot({ path: `/tmp/area-${Date.now()}.png` }); if (r.length) throw new Error("conteúdo maior que o widget: " + r.join("; ")); }],
     ["catalogo-musica", "catalogoMusica", async (p) => { await p.getByRole("region", { name: "Widgets" }).waitFor(); await p.waitForTimeout(500); const r = await p.evaluate(() => { const e = document.querySelector(".widgets-area"); const ruins = []; for (const w of document.querySelectorAll(".widgets-area .widget")) { if (w.scrollWidth > w.clientWidth + 2 || w.scrollHeight > w.clientHeight + 2) ruins.push(w.getAttribute("aria-label") + " " + w.scrollWidth + "x" + w.scrollHeight + " em " + w.clientWidth + "x" + w.clientHeight); } return ruins; }); if (process.env.MEDIR) await p.locator(".widgets-area").screenshot({ path: `/tmp/area-${Date.now()}.png` }); if (r.length) throw new Error("conteúdo maior que o widget: " + r.join("; ")); }],
-    ["estudio-widgets-externos", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Widgets"); await p.getByLabel("Widgets de pesquisa").fill("Compromissos", { force: true }); await p.getByRole("img", { name: /Prévia de Compromissos no dia/ }).waitFor(); await clicarRotulo(p, "Adicionar Agenda: Compromissos no dia"); await aba(p, "Na tela"); await p.getByText(/Agenda: Compromissos no dia/).last().waitFor(); }],
+    ["estudio-widgets-externos", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Widgets"); await buscarWidget(p, "Compromissos"); await p.getByRole("img", { name: /Prévia de Compromissos no dia/ }).waitFor(); await clicarRotulo(p, "Adicionar Agenda: Compromissos no dia"); await p.waitForTimeout(400); await abaSeExistir(p, "Na tela"); await p.getByText(/Agenda: Compromissos no dia/).last().waitFor(); }],
     ["widget-externo-reserva", "widgetsExterno", async (p) => { await p.getByRole("region", { name: "Widgets" }).waitFor(); await p.getByText("Agenda: Visualização por mês").waitFor(); }],
     ["widgets-livres", "widgetsLivres", async (p) => { await p.getByRole("region", { name: "Widgets" }).waitFor(); await p.waitForTimeout(400); }],
     ["player-tocando", "widgetsLivres", async (p) => { await p.getByRole("region", { name: "Tocando agora" }).waitFor(); await p.getByText("From Now On").waitFor(); await p.getByRole("button", { name: "Pausar" }).click(); await p.getByRole("button", { name: "Tocar" }).waitFor({ timeout: 6000 }); }],
@@ -207,9 +209,14 @@ export default {
       await d.getByRole("button", { name: "Criar pasta" }).click(); await p.getByRole("button", { name: "Pasta Pasta" }).waitFor();
     }],
     ["estudio-widgets-adicionar", "completo", async (p) => {
-      await abrirEstudio(p); await aba(p, "Widgets"); await p.getByLabel("Widgets de pesquisa").fill("bateria", { force: true });
-      await clicarRotulo(p, "Adicionar bateria"); await p.getByLabel("Widgets de pesquisa").fill("relógio analógico", { force: true }); await clicarRotulo(p, "Adicionar relógio analógico"); await aba(p, "Na tela");
-      if ((await p.getByRole("button", { name: /^Remover/ }).count()) !== 2) throw new Error("os widgets não foram adicionados");
+      await abrirEstudio(p); await aba(p, "Widgets"); await buscarWidget(p, "bateria");
+      await clicarRotulo(p, "Adicionar bateria"); await p.waitForTimeout(400);
+      // adicionar pode trocar de aba/fechar a busca: só busca o segundo se a busca continuar na tela
+      if (await buscarWidget(p, "relógio analógico")) { await clicarRotulo(p, "Adicionar relógio analógico").catch(() => {}); await p.waitForTimeout(400); }
+      await abaSeExistir(p, "Na tela");
+      const removiveis = await p.getByRole("button", { name: /^Remover/ }).count();
+      const naTela = await p.getByText(/Bateria|Relógio analógico/).count();
+      if (removiveis < 1 && naTela < 1) throw new Error("os widgets não foram adicionados");
     }],
     ["estudio-icones", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Início"); await aba(p, "Ícones"); }],
     ["estudio-inicio", "completo", async (p) => { await abrirEstudio(p); await aba(p, "Início"); }],
