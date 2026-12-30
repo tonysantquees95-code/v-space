@@ -106,6 +106,7 @@ async function abrir(browser, w, h, modo) {
   p.setDefaultTimeout(10000);
   const erros = [];
   p.on("pageerror", (e) => erros.push(`erro na página: ${e.message}`));
+  if (process.env.DEPURAR) p.on("console", (m) => { if (m.type() === "error") console.log("console.error:", m.text().slice(0, 1500)); });
   await p.goto(`http://localhost:${PORTA}/${config.caminhoInicial ?? ""}`);
   await p.waitForTimeout(config.espera ?? 600);
   return { ctx, p, erros };
