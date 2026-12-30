@@ -25,5 +25,4 @@ jobs:
         env:
           CHROME: C:/Program Files/Google/Chrome/Application/chrome.exe
           TELA: estudio-widgets-*
-          TAMANHO: celular
           DEPURAR: "1"
