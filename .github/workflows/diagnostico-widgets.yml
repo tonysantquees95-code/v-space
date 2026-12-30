@@ -1,0 +1,29 @@
+name: Diagnóstico temporário (widgets do Estúdio)
+# Temporário: roda só os 2 cenários dos widgets neste ramo. Sai antes do merge.
+on:
+  push:
+    branches: [claude/reativar-testes-widgets]
+permissions:
+  contents: read
+jobs:
+  diagnostico:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+        working-directory: app
+      - run: npm run build
+        working-directory: app
+      - run: npm run test:visual
+        working-directory: app
+        env:
+          CHROME: C:/Program Files/Google/Chrome/Application/chrome.exe
+          TELA: estudio-widgets-*
+          TAMANHO: celular
+          DEPURAR: "1"
