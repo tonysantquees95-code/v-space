@@ -333,8 +333,6 @@ export function AreaWidgets({ widgets, bloqueado, aoMudar }: { widgets: Widget[]
     window.addEventListener("scroll", medir, true);
     return () => { window.removeEventListener("resize", medir); window.removeEventListener("scroll", medir, true); };
   }, [atual, modo, arr, widgets]);
-  if (!widgets.length) return null;
-
   const proposta = (a: Arrasto): Retangulo | null => {
     const o = a.original; const cx = Math.round(a.dx / a.pw), cy = Math.round(a.dy / a.ph);
     if (a.modo === "mover") return { x: Math.max(0, Math.min(COLUNAS_WIDGET - o.w, o.x + cx)), y: Math.max(0, o.y + cy), w: o.w, h: o.h };
@@ -382,6 +380,9 @@ export function AreaWidgets({ widgets, bloqueado, aoMudar }: { widgets: Widget[]
     window.addEventListener("pointercancel", cancelarJanela);
     return () => { window.removeEventListener("pointermove", moverJanela); window.removeEventListener("pointerup", soltarJanela); window.removeEventListener("pointercancel", cancelarJanela); };
   });
+  // Todos os hooks ficam acima deste retorno: com a tela sem widgets, um hook depois dele
+  // fazia o React quebrar ao entrar o primeiro widget (erro 310, tela "O V-Space teve um problema").
+  if (!widgets.length) return null;
   const fantasma = arr && arr.modo === "mover" ? (() => { const p = proposta(arr); if (!p) return null; const m = moverWidget(widgets, arr.id, p.x, p.y).find((w) => w.id === arr.id); return m ?? null; })() : null;
   const passo = (campo: "w" | "h", d: number) => { if (!atual) return; const r = ajustarWidget(widgets, atual.id, { x: atual.x, y: atual.y, w: atual.w + (campo === "w" ? d : 0), h: atual.h + (campo === "h" ? d : 0) }); if (r) aoMudar(r); };
   // widget externo sem ligação (backup de outro aparelho): cria de novo pelo provider, mantendo lugar e tamanho
